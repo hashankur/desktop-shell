@@ -35,6 +35,13 @@
 
         RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
 
+        # the repo's own hooks (.githooks), switched on for whoever enters the shell
+        shellHook = ''
+          if [ -d .git ]; then
+            git config core.hooksPath .githooks
+          fi
+        '';
+
         # wgpu / wayland / xkbcommon are dlopen'd at runtime
         LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (with pkgs; [
           wayland
