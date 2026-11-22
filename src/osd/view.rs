@@ -1,12 +1,12 @@
 use amane::{
     Center, Column, Horizontal, Layer, LayerWindow, Monitor, Padding, Parent, Rectangle, Row,
-    Service, Shadow, SpaceBetween, Stack, Start, Text, Vertical, Widget, Zone, children,
+    Service, Shadow, SpaceBetween, Stack, Start, Vertical, Widget, Zone, children,
 };
 
 use super::{Osd, Reading};
 use crate::compositor;
 use crate::motion;
-use crate::theme::{self, MONO, Theme, grid, osd, size, toast};
+use crate::theme::{self, Theme, grid, osd, size, toast};
 
 /*
  * bottom right on the grid's margin, on the output being worked on: what
@@ -131,7 +131,7 @@ fn parts(reading: Reading) -> (&'static str, String, Option<f32>) {
 }
 
 fn line_height() -> f32 {
-    size::MD * 1.5
+    theme::line(size::MD)
 }
 
 fn height(reading: Reading) -> f32 {
@@ -145,12 +145,8 @@ fn content(reading: Reading, theme: &Theme) -> Column {
     let (label, value, level) = parts(reading);
 
     let head = Row::new(children![
-        Text::new(label)
-            .font(MONO)
-            .size(size::SM)
-            .color(theme.on_surface_variant),
-        Text::new(value)
-            .font(MONO)
+        theme::role::label(label).color(theme.on_surface_variant),
+        theme::role::label(value)
             .size(size::MD)
             .color(theme.on_surface)
     ])

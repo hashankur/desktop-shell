@@ -1,16 +1,16 @@
 use amane::{
     Center, Column, End, Monitor, Padding, Parent, Pointer, Rectangle, Row, Service, Start, Text,
-    Weight, Widget, children,
+    Widget, children,
 };
 
 use super::rows::{self, Action};
 use super::{Page, Settings, choose, open_page, preview, scroll};
 use crate::hover;
 use crate::text::shorten;
-use crate::theme::{MONO, SANS, Theme, grid, settings, size, space};
+use crate::theme::{self, Theme, grid, role, settings, size, space};
 
 fn row_height() -> f32 {
-    size::MD * 1.5
+    theme::line(size::MD)
 }
 
 /*
@@ -30,15 +30,11 @@ pub fn view(theme: &Theme, monitor: &Monitor) -> Rectangle {
     let selected = selected.min(rows.len().saturating_sub(1));
 
     let list_height = row_height() * settings::ROWS as f32;
-    let meta_height = size::SM * 1.5;
+    let meta_height = theme::line(size::SM);
 
     // the name and the tabs, measured so the wallpaper preview starts level with the rows
     let head = Column::new(children![
-        Text::new(page.name())
-            .font(SANS)
-            .weight(Weight::Light)
-            .size(size::LG)
-            .color(theme.on_surface),
+        role::query(page.name(), size::DISPLAY).color(theme.on_surface),
         spacer(space::MD),
         tabs(page, theme, &monitor.name),
         spacer(space::LG),
@@ -106,7 +102,7 @@ fn spacer(height: f32) -> Rectangle {
 }
 
 fn small(text: impl Into<String>, color: amane::Color) -> Text {
-    Text::new(text).font(MONO).size(size::SM).color(color)
+    role::label(text).color(color)
 }
 
 // the pages in the small capitals every label uses; the open one in the text tone, the rest dimmed to the hints' tone, a hovered one primary
@@ -134,7 +130,7 @@ fn tabs(open: Page, theme: &Theme, monitor: &str) -> Row {
             Box::new(
                 Rectangle::new()
                     .width(width)
-                    .height(size::SM * 1.5)
+                    .height(theme::line(size::SM))
                     .cursor(Pointer)
                     .on_hover(move |inside| hover::set(&key, inside))
                     .on_click(move |_| open_page(page))
@@ -148,7 +144,13 @@ fn tabs(open: Page, theme: &Theme, monitor: &str) -> Row {
 }
 
 // the rows that fit, scrolled so the selected one is always among them
-fn list(rows: &[rows::Row], selected: usize, theme: &Theme, monitor: &str, height: f32) -> Rectangle {
+fn list(
+    rows: &[rows::Row],
+    selected: usize,
+    theme: &Theme,
+    monitor: &str,
+    height: f32,
+) -> Rectangle {
     let first = (selected + 1).saturating_sub(settings::ROWS);
 
     let items: Vec<Box<dyn Widget>> = rows
@@ -156,7 +158,9 @@ fn list(rows: &[rows::Row], selected: usize, theme: &Theme, monitor: &str, heigh
         .enumerate()
         .skip(first)
         .take(settings::ROWS)
-        .map(|(index, row)| Box::new(line(row, index, index == selected, theme, monitor)) as Box<dyn Widget>)
+        .map(|(index, row)| {
+            Box::new(line(row, index, index == selected, theme, monitor)) as Box<dyn Widget>
+        })
         .collect();
 
     Rectangle::new()
@@ -179,11 +183,7 @@ fn line(row: &rows::Row, index: usize, selected: bool, theme: &Theme, monitor: &
     let name_color = hover::mix_selected(&key, selected, name_rest, theme.primary);
     let value_color = hover::mix_selected(&key, selected, value_rest, theme.primary);
 
-    let name = Text::new(row.name.clone())
-        .font(SANS)
-        .size(size::MD)
-        .color(name_color)
-        .elide();
+    let name = role::row(row.name.clone()).color(name_color).elide();
 
     let value = small(shorten(&row.value, settings::VALUE_CHARS), value_color);
 
@@ -195,7 +195,12 @@ fn line(row: &rows::Row, index: usize, selected: bool, theme: &Theme, monitor: &
         .on_click(move |_| choose(index))
         .on_scroll(move |delta| scroll(index, delta))
         .align_child(Start, Center)
-        .child(Row::new(children![name, value]).width(Parent).gap(space::MD).align(Center))
+        .child(
+            Row::new(children![name, value])
+                .width(Parent)
+                .gap(space::MD)
+                .align(Center),
+        )
 }
 
 // what the keys do here; the level keys only show on a row that has a level

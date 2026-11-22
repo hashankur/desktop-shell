@@ -8,12 +8,12 @@ use amane::{
 
 use super::handle::Handle;
 use super::icon::icon;
-use super::{expand, note};
 use super::parts::{label, line, small, spacer, text_button};
+use super::{expand, note};
 use crate::history::{self, Saved};
 use crate::hover;
 use crate::text::plain;
-use crate::theme::{Theme, dash, space};
+use crate::theme::{Theme, size, space};
 use crate::toast::{age, sender};
 
 // one notification, live or kept, copied out so the service isn't held while drawing
@@ -61,17 +61,23 @@ pub fn view(theme: &Theme, monitor: &str, width: f32, room: f32) -> Option<Colum
 
     let count = items.len();
 
-    let noun = if count == 1 { "notification" } else { "notifications" };
+    let noun = if count == 1 {
+        "notification"
+    } else {
+        "notifications"
+    };
 
     let mut head: Vec<Box<dyn Widget>> = vec![
         Box::new(label(&format!("{count} {noun}"), theme)),
-        Box::new(Rectangle::new().width(Parent).height(line(dash::SMALL))),
+        Box::new(Rectangle::new().width(Parent).height(line(size::SM))),
     ];
 
     if count > 0 {
         let key = hover::key(monitor, "dash/clear");
 
-        head.push(Box::new(text_button("clear all", key, theme, |_| history::clear_all())));
+        head.push(Box::new(text_button("clear all", key, theme, |_| {
+            history::clear_all()
+        })));
     }
 
     let mut column: Vec<Box<dyn Widget>> = vec![
@@ -83,11 +89,13 @@ pub fn view(theme: &Theme, monitor: &str, width: f32, room: f32) -> Option<Colum
         column.push(Box::new(small("nothing new", theme.outline)));
     }
 
-    let mut used = line(dash::SMALL) + space::MD;
+    let mut used = line(size::SM) + space::MD;
     let mut hidden = 0;
 
     for (who, notes) in group(items) {
-        for (shown, stands_for) in note::entries(&who, &notes, expand::is_open(&who), theme, monitor, width) {
+        for (shown, stands_for) in
+            note::entries(&who, &notes, expand::is_open(&who), theme, monitor, width)
+        {
             let height = match Widget::height(&shown) {
                 Size::Fixed(height) => height,
                 Size::Parent => 0.0,
@@ -122,14 +130,26 @@ fn copy(note: &Notification, tint: Color) -> Note {
 
     let icon = icon(note.image(), note.icon(), note.app_name(), tint);
 
-    make(Handle::Live(note.id()), (note.summary(), note.body()), note.received(), icon, actions)
+    make(
+        Handle::Live(note.id()),
+        (note.summary(), note.body()),
+        note.received(),
+        icon,
+        actions,
+    )
 }
 
 // one from an earlier run: its buttons went with its sender
 fn kept(saved: &Saved, tint: Color) -> Note {
     let icon = icon(&saved.image, &saved.icon, &saved.app, tint);
 
-    make(Handle::Saved(saved.key), (&saved.summary, &saved.body), saved.received, icon, Vec::new())
+    make(
+        Handle::Saved(saved.key),
+        (&saved.summary, &saved.body),
+        saved.received,
+        icon,
+        Vec::new(),
+    )
 }
 
 fn make(
@@ -142,7 +162,11 @@ fn make(
     Note {
         handle,
         summary: summary(title, text),
-        body: if title.trim().is_empty() { String::new() } else { plain(text) },
+        body: if title.trim().is_empty() {
+            String::new()
+        } else {
+            plain(text)
+        },
         age: age(received),
         icon,
         actions,
@@ -157,7 +181,12 @@ fn summary(summary: &str, body: &str) -> String {
         return summary.to_string();
     }
 
-    plain(body).lines().next().unwrap_or_default().trim().to_string()
+    plain(body)
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_string()
 }
 
 // keeps the order keys first appear in, so the newest sender comes first

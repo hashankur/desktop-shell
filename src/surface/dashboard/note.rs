@@ -1,6 +1,6 @@
 use amane::{
     Button, Center, Column, Image, Notifications, Parent, Pointer, Rectangle, Row, Size, Start,
-    Text, Widget, children,
+    Widget, children,
 };
 
 use super::body::body;
@@ -9,7 +9,7 @@ use super::handle::Handle;
 use super::notes::Note;
 use super::parts::{line, small, spacer, text_button};
 use crate::hover;
-use crate::theme::{SANS, Theme, dash, space};
+use crate::theme::{Theme, dash, role, size, space, weight};
 
 /*
  * a sender's notifications as the places they take in the column, each with
@@ -73,7 +73,14 @@ pub fn entries(
  * or dismisses a kept one; "clear" or a
  * right click dismisses it, and the sender's next one takes its place
  */
-fn view(note: &Note, who: &str, foot: Option<Rectangle>, theme: &Theme, monitor: &str, width: f32) -> Rectangle {
+fn view(
+    note: &Note,
+    who: &str,
+    foot: Option<Rectangle>,
+    theme: &Theme,
+    monitor: &str,
+    width: f32,
+) -> Rectangle {
     let handle = note.handle;
     let tag = handle.tag();
     let key = hover::key(monitor, &format!("dash/note/{tag}"));
@@ -88,7 +95,7 @@ fn view(note: &Note, who: &str, foot: Option<Rectangle>, theme: &Theme, monitor:
 
     let top = Row::new(children![
         small(who, theme.on_surface_variant),
-        Rectangle::new().width(Parent).height(line(dash::SMALL)),
+        Rectangle::new().width(Parent).height(line(size::SM)),
         small(note.age.as_str(), theme.on_surface_variant),
         clear
     ])
@@ -96,10 +103,8 @@ fn view(note: &Note, who: &str, foot: Option<Rectangle>, theme: &Theme, monitor:
     .width(text_width)
     .align(Center);
 
-    let summary = Text::new(note.summary.as_str())
-        .font(SANS)
-        .size(dash::TEXT)
-        .weight(dash::SUMMARY_WEIGHT)
+    let summary = role::row(note.summary.as_str())
+        .weight(weight::SEMIBOLD)
         .color(hover::mix(&key, theme.on_surface, theme.primary))
         .elide();
 
@@ -116,7 +121,9 @@ fn view(note: &Note, who: &str, foot: Option<Rectangle>, theme: &Theme, monitor:
             let key = hover::key(monitor, &format!("dash/note/{tag}/more"));
             let name = if open { "less" } else { "more" };
 
-            lines.push(Box::new(text_button(name, key, theme, move |_| expand::toggle_note(handle))));
+            lines.push(Box::new(text_button(name, key, theme, move |_| {
+                expand::toggle_note(handle)
+            })));
         }
     }
 

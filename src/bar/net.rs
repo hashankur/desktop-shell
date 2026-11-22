@@ -1,9 +1,9 @@
-use amane::{Center, End, Link, Network, Rectangle, Row, Service, Text, Widget};
+use amane::{Center, End, Link, Network, Rectangle, Row, Service, Widget};
 
 use super::parts::{hoverable, icon, reading, reveal};
 use crate::hover;
 use crate::icons;
-use crate::theme::{SANS, Theme, bar};
+use crate::theme::{Theme, bar, role};
 
 /*
  * the connection's icon alone; under the pointer it unfolds the network's
@@ -31,13 +31,7 @@ pub fn view(theme: &Theme, monitor: &str) -> Rectangle {
 fn network_detail(theme: &Theme) -> Row {
     let network = Network::read();
 
-    let word = |word: &str| {
-        Text::new(word)
-            .font(SANS)
-            .size(bar::TEXT)
-            .weight(bar::TEXT_WEIGHT)
-            .color(theme.on_surface_variant)
-    };
+    let word = |word: &str| role::small(word).color(theme.on_surface_variant);
 
     let items: Vec<Box<dyn Widget>> = match network.link() {
         Link::Wifi => vec![

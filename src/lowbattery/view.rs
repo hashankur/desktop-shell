@@ -1,13 +1,13 @@
 use amane::{
     Column, Horizontal, Layer, LayerWindow, Monitor, Padding, Parent, Rectangle, Service, Shadow,
-    Size, Stack, Text, Vertical, Widget, Zone,
+    Size, Stack, Vertical, Widget, Zone,
 };
 
 use super::{Alert, Level, LowBattery};
 use crate::charge::{self, Charge};
 use crate::compositor;
 use crate::motion;
-use crate::theme::{self, MONO, SANS, Theme, grid, low_battery, size, space, toast};
+use crate::theme::{self, Theme, grid, low_battery, role, space, toast, weight};
 
 /*
  * bottom left on the grid's margin, on the output being worked on: that the
@@ -24,7 +24,10 @@ pub fn view(monitor: &Monitor) -> LayerWindow {
 
     let here = compositor::focused_output().is_none_or(|output| output == monitor.name);
 
-    let motion = motion::presence(&format!("low-battery/{}", monitor.name), here && shown.is_some());
+    let motion = motion::presence(
+        &format!("low-battery/{}", monitor.name),
+        here && shown.is_some(),
+    );
 
     let drawn = here && (shown.is_some() || motion.moving);
 
@@ -144,16 +147,10 @@ fn content(alert: Alert, theme: &Theme) -> Column {
         None => charge,
     };
 
-    let head = Text::new(word)
-        .font(MONO)
-        .size(size::SM)
-        .weight(toast::WEIGHT)
-        .color(accent);
+    let head = role::label(word).color(accent);
 
-    let line = Text::new(line)
-        .font(SANS)
-        .size(size::MD)
-        .weight(toast::SUMMARY_WEIGHT)
+    let line = role::row(line)
+        .weight(weight::SEMIBOLD)
         .color(theme.on_surface);
 
     Column::new(vec![Box::new(head) as Box<dyn Widget>, Box::new(line)])
@@ -167,10 +164,19 @@ mod tests {
 
     #[test]
     fn says_how_bad_it_is_and_the_charge() {
-        let low = parts(Alert { level: Level::Low, percent: 14 });
-        let critical = parts(Alert { level: Level::Critical, percent: 4 });
+        let low = parts(Alert {
+            level: Level::Low,
+            percent: 14,
+        });
+        let critical = parts(Alert {
+            level: Level::Critical,
+            percent: 4,
+        });
 
         assert_eq!((low.0, low.1.as_str()), ("battery low", "14%"));
-        assert_eq!((critical.0, critical.1.as_str()), ("battery critical", "4%"));
+        assert_eq!(
+            (critical.0, critical.1.as_str()),
+            ("battery critical", "4%")
+        );
     }
 }

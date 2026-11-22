@@ -1,7 +1,7 @@
-use amane::{Column, Parent, Rectangle, Row, Service, Text, Weight, Widget, children};
+use amane::{Column, Parent, Rectangle, Row, Service, Text, Widget, children};
 
 use crate::clock::Clock;
-use crate::theme::{MONO, SANS, Theme, lock, space};
+use crate::theme::{Theme, lock, role, size, space, weight};
 
 /*
  * the time large and tight, with the am/pm small after it on the baseline,
@@ -17,16 +17,14 @@ pub fn view(theme: &Theme) -> Column {
     drop(clock);
 
     let time = Row::new(children![
-        Text::new(time)
-            .font(SANS)
-            .weight(Weight::Light)
-            .size(lock::TIME)
+        role::display(time)
+            .size(size::CLOCK)
             .color(theme.on_surface)
             .tight(),
         nudged(
-            Text::new(period)
-                .font(MONO)
-                .size(lock::PERIOD)
+            role::label(period)
+                .size(size::XL)
+                .weight(weight::BOLD)
                 .color(theme.on_surface_variant),
             -lock::period_lift(),
         ),
@@ -34,9 +32,9 @@ pub fn view(theme: &Theme) -> Column {
     .gap(space::MD)
     .align(amane::End);
 
-    let date = Text::new(day.to_uppercase())
-        .font(MONO)
-        .size(lock::DATE)
+    let date = role::label(day.to_uppercase())
+        .size(size::LG)
+        .weight(weight::BOLD)
         .color(theme.on_surface_variant)
         .tight();
 

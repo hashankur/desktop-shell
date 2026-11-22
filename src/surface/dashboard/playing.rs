@@ -1,14 +1,12 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use amane::{
-    Center, Column, Image, Media, Parent, Rectangle, Row, Service, Text, Widget, children,
-};
+use amane::{Center, Column, Image, Media, Parent, Rectangle, Row, Service, Widget, children};
 
 use super::parts::{button, label, line, small, spacer};
 use crate::hover;
 use crate::spotify::{IDENTITY, Spotify};
-use crate::theme::{SANS, Theme, dash, space};
+use crate::theme::{Theme, dash, role, size, space};
 
 /*
  * what spotify is playing, around its cover: the picture, the title, artist
@@ -37,9 +35,11 @@ pub fn view(theme: &Theme, monitor: &str, width: f32) -> Option<Column> {
     let art = cover.as_ref().and_then(|cover| cover.art.clone());
     let album = cover.map(|cover| cover.album).unwrap_or_default();
 
-    let art = button(picture(art, width, theme), hover::key(monitor, "dash/cover"), |_| {
-        Spotify::play_pause()
-    });
+    let art = button(
+        picture(art, width, theme),
+        hover::key(monitor, "dash/cover"),
+        |_| Spotify::play_pause(),
+    );
 
     let state = if track.playing { "playing" } else { "paused" };
 
@@ -47,18 +47,9 @@ pub fn view(theme: &Theme, monitor: &str, width: f32) -> Option<Column> {
         Box::new(art),
         Box::new(spacer(space::LG)),
         Box::new(label(&format!("{state} · spotify"), theme)),
+        Box::new(role::title(track.title).color(theme.on_surface).elide()),
         Box::new(
-            Text::new(track.title)
-                .font(SANS)
-                .size(dash::TITLE)
-                .weight(dash::TITLE_WEIGHT)
-                .color(theme.on_surface)
-                .elide(),
-        ),
-        Box::new(
-            Text::new(track.artist)
-                .font(SANS)
-                .size(dash::HEADING)
+            role::heading(track.artist)
                 .color(theme.on_surface_variant)
                 .elide(),
         ),
@@ -117,7 +108,7 @@ fn progress(position: Duration, length: Duration, width: f32, theme: &Theme) -> 
 fn times(position: Duration, length: Duration, width: f32, theme: &Theme) -> Row {
     Row::new(children![
         small(clock(position), theme.on_surface_variant),
-        Rectangle::new().width(Parent).height(line(dash::SMALL)),
+        Rectangle::new().width(Parent).height(line(size::SM)),
         small(clock(length), theme.on_surface_variant)
     ])
     .width(width)

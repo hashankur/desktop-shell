@@ -3,7 +3,12 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
-use amane::{Color, Service, Weight};
+use amane::{Color, Service};
+
+pub mod role;
+mod scale;
+
+pub use scale::{LEADING_DISPLAY, line, size, weight};
 
 /*
  * every design value lives here, widgets never carry their own colors,
@@ -81,19 +86,9 @@ pub mod space {
     pub const LG: f32 = 32.0;
 }
 
-// the type sizes surfaces pick from, three at most per surface
-pub mod size {
-    pub const LG: f32 = 88.0;
-    pub const MD: f32 = 18.0;
-    pub const SM: f32 = 12.0;
-}
-
 // the lock screen's clock
 pub mod lock {
-    pub const TIME: f32 = 230.0;
-    // the am/pm after the time
-    pub const PERIOD: f32 = 30.0;
-    pub const DATE: f32 = 22.0;
+    use super::size;
 
     // the fonts' vertical metrics per em (outfit, iosevka), read from their tables, to line
     // the lock clock up by its ink: a text box runs from its ascent to its descent
@@ -104,18 +99,18 @@ pub mod lock {
 
     // the empty room above the time's digits, which the clock is pulled up by
     pub fn above_digits() -> f32 {
-        (SANS_ASCENT - SANS_CAP) * TIME
+        (SANS_ASCENT - SANS_CAP) * size::CLOCK
     }
 
     // how far the am/pm rises: aligned by their bottom edges, its baseline sits below the time's
     // because the big text has far more room under its baseline
     pub fn period_lift() -> f32 {
-        SANS_DESCENT * TIME - MONO_DESCENT * PERIOD
+        SANS_DESCENT * size::CLOCK - MONO_DESCENT * size::XL
     }
 
     // how far the date rises, so it is measured from the time's baseline, not its bottom edge
     pub fn date_rise() -> f32 {
-        SANS_DESCENT * TIME
+        SANS_DESCENT * size::CLOCK
     }
 }
 
@@ -128,12 +123,6 @@ pub mod toast {
 
     // small text over a window needs more than the surfaces' scrim, so the wash is denser
     pub const SCRIM_OPACITY: f32 = 0.80;
-    // a weight up from regular, so thin strokes hold over a window
-    pub const WEIGHT: super::Weight = super::Weight::Medium;
-    pub const SUMMARY_WEIGHT: super::Weight = super::Weight::SemiBold;
-    // the body is a sentence, so it is set in the sans, a step above the small mono labels
-    pub const BODY: f32 = 14.0;
-
     /*
      * the scrim comes in from the screen's corner instead of sitting behind
      * the text: full strength over the text and off the edges, fading out
@@ -165,30 +154,10 @@ pub mod history {
 
 // the dashboard, across the top: the calendar, what is playing, the notifications
 pub mod dash {
-    /*
-     * its own type steps, a size up from the shared ones: it is read at a
-     * glance from across the desk, not typed into. the day stays size::LG
-     */
-    pub const TEXT: f32 = 20.0;
-    pub const SMALL: f32 = 14.0;
-    // an event or task line in the agenda, the size of a launcher or clipboard line
-    pub const AGENDA: f32 = super::size::MD;
-
     // three columns this many grid columns wide: the calendar, what is playing, the notifications
     pub const COLUMN: u32 = 4;
     // the middle and right columns start this far down, level with the day's letters, not its line's top
     pub const BESIDE: f32 = 38.0;
-
-    /*
-     * the type steps past TEXT and SMALL: the track's title, the month's
-     * name and the artist, and a notification's body and the month's numbers
-     */
-    pub const TITLE: f32 = 32.0;
-    pub const TITLE_WEIGHT: super::Weight = super::Weight::Medium;
-    pub const HEADING: f32 = 22.0;
-    pub const BODY: f32 = 16.0;
-    // a notification's summary, a weight up from the body under it
-    pub const SUMMARY_WEIGHT: super::Weight = super::Weight::Medium;
 
     // the month: a day's cell, today's circle, and the dots for what is on
     pub const CELL: f32 = 44.0;
@@ -284,8 +253,7 @@ pub mod list {
     pub const ROWS: f32 = 10.0;
     // the query keeps its last characters when it outgrows the column
     pub const QUERY_CHARS: usize = 12;
-    // a query typed as a sentence, like a task's title, sits smaller so more of it shows
-    pub const LONG_QUERY: f32 = 32.0;
+    // a query typed as a sentence, like a task's title, sits at a smaller step so more of it shows
     pub const LONG_QUERY_CHARS: usize = 34;
     // a row's right-hand description is cut to this many characters
     pub const DESCRIPTION_CHARS: usize = 24;
@@ -307,13 +275,6 @@ pub mod bar {
     pub const ITEM_GAP: f32 = 6.0;
     // between the readings an item spells out on hover, "12% cpu  40% mem"
     pub const READING_GAP: f32 = 12.0;
-    pub const TEXT: f32 = 14.0;
-    pub const TEXT_WEIGHT: super::Weight = super::Weight::Medium;
-    // the small size: units after a value and the clock's am/pm
-    pub const SMALL: f32 = 12.0;
-    // the clock's time, the one thing in the bar a step up
-    pub const TIME: f32 = 15.0;
-    pub const TIME_WEIGHT: super::Weight = super::Weight::Medium;
     // between the time and its date
     pub const DATE_GAP: f32 = 12.0;
     // symbolic icons next to text

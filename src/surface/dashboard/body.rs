@@ -1,6 +1,6 @@
-use amane::{Rectangle, Text};
+use amane::Rectangle;
 
-use crate::theme::{SANS, Theme, dash};
+use crate::theme::{Theme, dash, role};
 
 /*
  * the body wrapped to the column. folded, it is cut after a few lines, with
@@ -11,9 +11,7 @@ use crate::theme::{SANS, Theme, dash};
  */
 pub fn body(text: &str, width: f32, open: bool, theme: &Theme) -> (Rectangle, bool) {
     let text = |lines: usize| {
-        Text::new(text)
-            .font(SANS)
-            .size(dash::BODY)
+        role::body(text)
             .color(theme.on_surface_variant)
             .wrap()
             .max_lines(lines)
@@ -21,11 +19,18 @@ pub fn body(text: &str, width: f32, open: bool, theme: &Theme) -> (Rectangle, bo
 
     let more = text(usize::MAX).height_in(width) > text(dash::BODY_LINES).height_in(width);
 
-    let lines = if open { dash::BODY_LINES_OPEN } else { dash::BODY_LINES };
+    let lines = if open {
+        dash::BODY_LINES_OPEN
+    } else {
+        dash::BODY_LINES
+    };
 
     let shown = text(lines).elide();
 
-    let block = Rectangle::new().width(width).height(shown.height_in(width)).child(shown);
+    let block = Rectangle::new()
+        .width(width)
+        .height(shown.height_in(width))
+        .child(shown);
 
     (block, more)
 }

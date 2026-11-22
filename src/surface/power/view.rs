@@ -1,12 +1,10 @@
-use amane::{
-    Center, Column, Monitor, Parent, Pointer, Rectangle, Row, Service, Text, Weight, Widget,
-};
+use amane::{Center, Column, Monitor, Parent, Pointer, Rectangle, Row, Service, Widget};
 
 use super::actions::{self, Action};
 use super::{Power, choose};
 use crate::clock::Clock;
 use crate::hover;
-use crate::theme::{MONO, SANS, Theme, grid, size, space};
+use crate::theme::{self, Theme, grid, role, size, space};
 
 /*
  * the center of the screen: the chosen action as the one large word, and
@@ -26,19 +24,17 @@ pub fn view(theme: &Theme, monitor: &Monitor) -> Rectangle {
         action.label().to_string()
     };
 
-    let word_color = if pending { theme.primary } else { theme.on_surface };
+    let word_color = if pending {
+        theme.primary
+    } else {
+        theme.on_surface
+    };
 
-    let large = Text::new(word)
-        .font(SANS)
-        .weight(Weight::Light)
-        .size(size::LG)
-        .color(word_color);
+    let large = role::display(word).color(word_color);
 
     let below: Box<dyn Widget> = if pending {
         Box::new(
-            Text::new(format!("↵ to {} · esc to cancel", action.label()))
-                .font(MONO)
-                .size(size::SM)
+            role::label(format!("↵ to {} · esc to cancel", action.label()))
                 .color(theme.on_surface_variant),
         )
     } else {
@@ -49,12 +45,7 @@ pub fn view(theme: &Theme, monitor: &Monitor) -> Rectangle {
 
     if !pending {
         items.push(Box::new(spacer(space::MD)));
-        items.push(Box::new(
-            Text::new(uptime())
-                .font(MONO)
-                .size(size::SM)
-                .color(theme.outline),
-        ));
+        items.push(Box::new(role::label(uptime()).color(theme.outline)));
     }
 
     let width = grid::span(6, monitor.width as f32);
@@ -83,25 +74,33 @@ fn options(selected: usize, theme: &Theme, monitor: &str) -> Row {
     let items: Vec<Box<dyn Widget>> = actions::ALL
         .iter()
         .enumerate()
-        .map(|(index, action)| Box::new(option(*action, index, selected, theme, monitor)) as Box<dyn Widget>)
+        .map(|(index, action)| {
+            Box::new(option(*action, index, selected, theme, monitor)) as Box<dyn Widget>
+        })
         .collect();
 
     Row::new(items).gap(space::LG).align(Center)
 }
 
-fn option(action: Action, index: usize, selected: usize, theme: &Theme, monitor: &str) -> Rectangle {
+fn option(
+    action: Action,
+    index: usize,
+    selected: usize,
+    theme: &Theme,
+    monitor: &str,
+) -> Rectangle {
     let key = hover::key(monitor, &format!("power/{index}"));
 
     let color = hover::mix_selected(&key, index == selected, theme.on_surface, theme.primary);
 
-    let text = Text::new(action.label()).font(SANS).size(size::MD).color(color);
+    let text = role::row(action.label()).color(color);
 
     // fixed to the text's width, since a rectangle can't fit its child
     let width = Widget::width(&text);
 
     Rectangle::new()
         .width(width)
-        .height(size::MD * 1.5)
+        .height(theme::line(size::MD))
         .align_child(Center, Center)
         .cursor(Pointer)
         .on_hover(move |inside| hover::set(&key, inside))
@@ -115,7 +114,11 @@ fn uptime() -> String {
 
     let seconds = std::fs::read_to_string("/proc/uptime")
         .ok()
-        .and_then(|text| text.split_whitespace().next().and_then(|field| field.parse::<f64>().ok()))
+        .and_then(|text| {
+            text.split_whitespace()
+                .next()
+                .and_then(|field| field.parse::<f64>().ok())
+        })
         .unwrap_or(0.0);
 
     uptime_label(seconds)
@@ -146,6 +149,9 @@ mod tests {
     fn short_and_long_uptimes() {
         assert_eq!(uptime_label(42.0 * 60.0), "up 42m");
         assert_eq!(uptime_label(0.0), "up 0m");
-        assert_eq!(uptime_label(2.0 * 86400.0 + 5.0 * 3600.0 + 59.0 * 60.0), "up 2d 5h");
+        assert_eq!(
+            uptime_label(2.0 * 86400.0 + 5.0 * 3600.0 + 59.0 * 60.0),
+            "up 2d 5h"
+        );
     }
 }

@@ -7,7 +7,7 @@ use amane::{
 
 use crate::hover;
 use crate::icons;
-use crate::theme::{MONO, SANS, Theme, bar};
+use crate::theme::{Theme, bar, role};
 
 // the small pieces every bar group is built from
 
@@ -21,11 +21,7 @@ pub fn icon(path: PathBuf) -> Rectangle {
 
 // what a value is, said after it, small and quiet: "sys", "bat"
 pub fn unit(label: &str, theme: &Theme) -> Text {
-    Text::new(label)
-        .font(MONO)
-        .size(bar::SMALL)
-        .weight(bar::TEXT_WEIGHT)
-        .color(theme.outline)
+    role::unit(label).color(theme.outline)
 }
 
 /*
@@ -34,11 +30,7 @@ pub fn unit(label: &str, theme: &Theme) -> Text {
  */
 pub fn reading(value: impl Into<String>, label: &str, theme: &Theme) -> Row {
     Row::new(children![
-        Text::new(value)
-            .font(SANS)
-            .size(bar::TEXT)
-            .weight(bar::TEXT_WEIGHT)
-            .color(theme.on_surface_variant),
+        role::small(value).color(theme.on_surface_variant),
         unit(label, theme),
     ])
     .gap(bar::ITEM_GAP)
@@ -52,18 +44,21 @@ pub fn ring(value: f32, theme: &Theme) -> Canvas {
     // the stroke is centered on the radius, so half of it sits outside
     let radius = middle - bar::RING_STROKE / 2.0;
 
-    Canvas::new().width(bar::RING).height(bar::RING).shapes(shapes![
-        Arc::new()
-            .center(middle, middle)
-            .radius(radius)
-            .stroke(bar::RING_STROKE, theme.outline_variant),
-        Arc::new()
-            .center(middle, middle)
-            .radius(radius)
-            .sweep(360.0 * value.clamp(0.0, 1.0))
-            .stroke(bar::RING_STROKE, theme.primary)
-            .cap(Cap::Round),
-    ])
+    Canvas::new()
+        .width(bar::RING)
+        .height(bar::RING)
+        .shapes(shapes![
+            Arc::new()
+                .center(middle, middle)
+                .radius(radius)
+                .stroke(bar::RING_STROKE, theme.outline_variant),
+            Arc::new()
+                .center(middle, middle)
+                .radius(radius)
+                .sweep(360.0 * value.clamp(0.0, 1.0))
+                .stroke(bar::RING_STROKE, theme.primary)
+                .cap(Cap::Round),
+        ])
 }
 
 // an item that acts on click: pointer cursor, and its text and icon turn primary under the pointer

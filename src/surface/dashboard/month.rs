@@ -1,4 +1,4 @@
-use amane::{Center, Color, Column, Parent, Rectangle, Row, Service, Text, Weight, Widget};
+use amane::{Center, Color, Column, Parent, Rectangle, Row, Service, Widget};
 
 use super::browse;
 use super::parts::{icon_button, line, small, spacer, text_button};
@@ -7,7 +7,7 @@ use crate::calendar::days::{GRID_DAYS, grid_start, per_day};
 use crate::clock::{Clock, civil_date, month_name};
 use crate::hover;
 use crate::tasks::Tasks;
-use crate::theme::{MONO, SANS, Theme, dash, faded, space};
+use crate::theme::{Theme, dash, faded, role, size, space, weight};
 
 const HEADER: [&str; 7] = ["mo", "tu", "we", "th", "fr", "sa", "su"];
 
@@ -55,7 +55,7 @@ pub fn view(theme: &Theme, monitor: &str, width: f32) -> Column {
 
     let names: Vec<Box<dyn Widget>> = HEADER
         .iter()
-        .map(|name| cell(small(*name, theme.outline), cell_width, line(dash::SMALL)))
+        .map(|name| cell(small(*name, theme.outline), cell_width, line(size::SM)))
         .collect();
 
     let mut rows: Vec<Box<dyn Widget>> = vec![
@@ -80,7 +80,11 @@ pub fn view(theme: &Theme, monitor: &str, width: f32) -> Column {
                 let count = counts.get(index).copied().unwrap_or(0);
                 let due = due_days.contains(&day);
 
-                cell(number(date, count, due, place, theme), cell_width, dash::CELL)
+                cell(
+                    number(date, count, due, place, theme),
+                    cell_width,
+                    dash::CELL,
+                )
             })
             .collect();
 
@@ -100,30 +104,38 @@ struct Place {
 
 // the month's name and year, then the way back to today and the arrows, against the right edge
 fn header(theme: &Theme, monitor: &str, year: i64, month: i64, width: f32) -> Row {
-    let heading = |text: String, color: Color| {
-        Text::new(text).font(SANS).size(dash::HEADING).color(color)
-    };
+    let heading = |text: String, color: Color| role::heading(text).color(color);
 
     let mut items: Vec<Box<dyn Widget>> = vec![
         Box::new(heading(month_name(month).to_string(), theme.on_surface)),
         Box::new(heading(year.to_string(), theme.outline)),
-        Box::new(Rectangle::new().width(Parent).height(line(dash::HEADING))),
+        Box::new(Rectangle::new().width(Parent).height(line(size::LG))),
     ];
 
     if !browse::at_today() {
         let key = hover::key(monitor, "dash/month/today");
 
-        items.push(Box::new(text_button("today", key, theme, |_| browse::today())));
+        items.push(Box::new(text_button("today", key, theme, |_| {
+            browse::today()
+        })));
     }
 
-    let arrows = [("pan-start", "dash/month/back", -1), ("pan-end", "dash/month/on", 1)];
+    let arrows = [
+        ("pan-start", "dash/month/back", -1),
+        ("pan-end", "dash/month/on", 1),
+    ];
 
     for (icon, item, by) in arrows {
         let key = hover::key(monitor, item);
 
-        let arrow = icon_button(icon, dash::ARROW, key, theme.on_surface_variant, theme, move |_| {
-            browse::step(by)
-        });
+        let arrow = icon_button(
+            icon,
+            dash::ARROW,
+            key,
+            theme.on_surface_variant,
+            theme,
+            move |_| browse::step(by),
+        );
 
         if let Some(arrow) = arrow {
             items.push(Box::new(arrow));
@@ -145,11 +157,14 @@ fn number(date: i64, count: usize, due: bool, place: Place, theme: &Theme) -> Co
         theme.on_surface_variant
     };
 
-    let text = Text::new(date.to_string())
-        .font(MONO)
-        .size(dash::BODY)
+    let text = role::label(date.to_string())
+        .size(size::BASE)
         .color(color)
-        .weight(if place.today { Weight::Bold } else { Weight::Regular });
+        .weight(if place.today {
+            weight::BOLD
+        } else {
+            weight::MEDIUM
+        });
 
     let mark = Rectangle::new()
         .width(dash::MARK)
@@ -158,7 +173,11 @@ fn number(date: i64, count: usize, due: bool, place: Place, theme: &Theme) -> Co
         .align_child(Center, Center)
         .child(text);
 
-    let mark = if place.today { mark.fill(theme.primary) } else { mark };
+    let mark = if place.today {
+        mark.fill(theme.primary)
+    } else {
+        mark
+    };
 
     let opacity = if place.outside {
         dash::OUTSIDE_DOT_OPACITY

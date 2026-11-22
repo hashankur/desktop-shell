@@ -1,10 +1,10 @@
-use amane::{Center, Color, Image, Parent, Rectangle, Row, Start, Text, children};
+use amane::{Center, Color, Image, Parent, Rectangle, Row, Start, children};
 
 use super::parts::{button, line, small};
 use crate::hover;
 use crate::icons;
 use crate::tasks::{self, Task, due};
-use crate::theme::{SANS, Theme, dash, space};
+use crate::theme::{Theme, dash, role, size, space};
 
 /*
  * a task in the agenda: its tick where an event's hours go, its title a
@@ -21,21 +21,23 @@ pub fn entry(task: &Task, list: &str, today: i64, theme: &Theme, monitor: &str) 
     let ring = hover::mix(&key, rest, theme.primary);
 
     let id = task.id.clone();
-    let tick = button(tick(task.done, ring, theme), key, move |_| tasks::toggle(&id));
+    let tick = button(tick(task.done, ring, theme), key, move |_| {
+        tasks::toggle(&id)
+    });
 
     let time = Rectangle::new()
         .width(dash::TIME)
-        .height(line(dash::AGENDA))
+        .height(line(size::BASE))
         .align_child(Start, Center)
         .child(tick);
 
-    let title_color = if task.done { theme.outline } else { theme.on_surface_variant };
+    let title_color = if task.done {
+        theme.outline
+    } else {
+        theme.on_surface_variant
+    };
 
-    let title = Text::new(task.title.clone())
-        .font(SANS)
-        .size(dash::AGENDA)
-        .color(title_color)
-        .elide();
+    let title = role::body(task.title.clone()).color(title_color).elide();
 
     let (trailing, trailing_color) = match task.due {
         _ if task.done => (String::from("done"), theme.outline),

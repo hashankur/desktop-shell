@@ -4,7 +4,7 @@ use super::decode::{Body, Preview};
 use super::kind::Kind;
 use super::parse::Clip;
 use crate::surface::list::{Beside, list_height};
-use crate::theme::{MONO, SANS, Theme, clipboard, grid, size, space};
+use crate::theme::{MONO, SANS, Theme, clipboard, grid, line, role, size, space};
 
 /*
  * the selected clip beside the list, as the wallpaper sits beside settings'
@@ -30,7 +30,7 @@ pub fn beside(
 
         (false, Some(preview)) => {
             let width = grid::span(clipboard::PREVIEW_COLUMNS, screen_width);
-            let height = list_height() - size::SM * 1.5 - space::SM;
+            let height = list_height() - line(size::SM) - space::SM;
 
             match body(clip, &preview.body, theme, width, height) {
                 Some((meta, content)) => vec![
@@ -61,17 +61,25 @@ pub fn beside(
 }
 
 fn label(text: &str, theme: &Theme) -> Text {
-    Text::new(text.to_uppercase())
-        .font(MONO)
-        .size(size::SM)
-        .color(theme.on_surface_variant)
+    role::label(text.to_uppercase()).color(theme.on_surface_variant)
 }
 
 // the meta line and what goes under it, or none for a clip there is nothing to show of
-fn body(clip: &Clip, body: &Body, theme: &Theme, width: f32, height: f32) -> Option<(String, Box<dyn Widget>)> {
+fn body(
+    clip: &Clip,
+    body: &Body,
+    theme: &Theme,
+    width: f32,
+    height: f32,
+) -> Option<(String, Box<dyn Widget>)> {
     match body {
         Body::Image(path) => {
-            let Kind::Image { format, size, weight } = &clip.kind else {
+            let Kind::Image {
+                format,
+                size,
+                weight,
+            } = &clip.kind
+            else {
                 return None;
             };
 
@@ -82,7 +90,10 @@ fn body(clip: &Clip, body: &Body, theme: &Theme, width: f32, height: f32) -> Opt
                 .height(shown_height)
                 .fill(Image::contain(path).thumbnail(shown_width as u32, shown_height as u32));
 
-            Some((format!("image · {format} · {size} · {weight}"), Box::new(picture)))
+            Some((
+                format!("image · {format} · {size} · {weight}"),
+                Box::new(picture),
+            ))
         }
 
         Body::Text {
@@ -94,9 +105,8 @@ fn body(clip: &Clip, body: &Body, theme: &Theme, width: f32, height: f32) -> Opt
         } => {
             let font = if *code { MONO } else { SANS };
 
-            let shown = Text::new(text.clone())
+            let shown = role::row(text.clone())
                 .font(font)
-                .size(size::MD)
                 .color(theme.on_surface)
                 .wrap()
                 .elide()
@@ -115,7 +125,11 @@ fn body(clip: &Clip, body: &Body, theme: &Theme, width: f32, height: f32) -> Opt
         }
 
         Body::Nothing => match &clip.kind {
-            Kind::Image { format, size, weight } => Some((
+            Kind::Image {
+                format,
+                size,
+                weight,
+            } => Some((
                 format!("image · {format} · {size} · {weight} · no preview"),
                 Box::new(Rectangle::new().width(Parent).height(1.0)),
             )),
@@ -142,7 +156,10 @@ fn fit(size: &str, width: f32, height: f32) -> (f32, f32) {
 
     let scale = (width / across).min(height / down).min(1.0);
 
-    ((across * scale).floor().max(1.0), (down * scale).floor().max(1.0))
+    (
+        (across * scale).floor().max(1.0),
+        (down * scale).floor().max(1.0),
+    )
 }
 
 fn kind_word(kind: &Kind) -> &'static str {
@@ -164,7 +181,7 @@ fn plural(count: usize, word: &str) -> String {
 
 // how many lines of the preview's text fit in its height, measured from the face itself
 fn fitting(font: &str, width: f32, height: f32) -> usize {
-    let line = |text: &str| Text::new(text).font(font).size(size::MD).wrap().height_in(width);
+    let line = |text: &str| role::row(text).font(font).wrap().height_in(width);
 
     let one = line("a");
     let step = line("a\na") - one;

@@ -13,12 +13,11 @@ mod playing;
 mod task;
 
 use amane::{
-    Center, Column, Key, Monitor, Padding, Parent, Rectangle, Row, Service, Size, Start, Text,
-    Weight, Widget,
+    Center, Column, Key, Monitor, Padding, Parent, Rectangle, Row, Service, Size, Start, Widget,
 };
 
 use crate::clock::Clock;
-use crate::theme::{SANS, Theme, bar, dash, grid, size, space};
+use crate::theme::{Theme, bar, dash, grid, role, space};
 use parts::{small, spacer};
 
 // what the dashboard looks up when it opens, and what it opens on: this month, every sender folded
@@ -98,13 +97,7 @@ fn heading(theme: &Theme, width: f32) -> Column {
     let (_, week) = calendar::iso_week(days);
 
     Column::new(vec![
-        Box::new(
-            Text::new(day)
-                .font(SANS)
-                .weight(Weight::Light)
-                .size(size::LG)
-                .color(theme.on_surface),
-        ) as Box<dyn Widget>,
+        Box::new(role::display(day).color(theme.on_surface)) as Box<dyn Widget>,
         Box::new(spacer(space::SM)),
         Box::new(small(
             format!("{month} · week {week}"),

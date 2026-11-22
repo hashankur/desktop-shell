@@ -1,10 +1,10 @@
-use amane::{Rectangle, Row, Service, Text, children};
+use amane::{Rectangle, Row, Service, children};
 
 use super::parts::clickable;
 use crate::clock::Clock;
 use crate::hover;
 use crate::surface::{Kind, Surface};
-use crate::theme::{MONO, SANS, Theme, bar};
+use crate::theme::{Theme, bar, role};
 
 /*
  * the date and then the time, set alike, a step up and in the sans, with the
@@ -21,21 +21,11 @@ pub fn view(theme: &Theme, monitor: &str) -> Rectangle {
     let ((time, period), date) = (clock.time(), clock.date());
     drop(clock);
 
-    let large = |text: String| {
-        Text::new(text)
-            .font(SANS)
-            .size(bar::TIME)
-            .weight(bar::TIME_WEIGHT)
-            .color(time_color)
-    };
+    let large = |text: String| role::body(text).color(time_color);
 
     let time = Row::new(children![
         large(time),
-        Text::new(period)
-            .font(MONO)
-            .size(bar::SMALL)
-            .weight(bar::TEXT_WEIGHT)
-            .color(quiet_color),
+        role::unit(period).color(quiet_color),
     ])
     .gap(bar::ITEM_GAP)
     .align(amane::End);

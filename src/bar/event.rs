@@ -1,4 +1,4 @@
-use amane::{Center, Rectangle, Row, Service, Text, Widget};
+use amane::{Center, Rectangle, Row, Service, Widget};
 
 use super::parts::{clickable, reveal};
 use crate::calendar::{Calendar, agenda};
@@ -6,7 +6,7 @@ use crate::clock::Clock;
 use crate::hover;
 use crate::surface::{Kind, Surface};
 use crate::text::shorten;
-use crate::theme::{SANS, Theme, bar};
+use crate::theme::{Theme, bar, role};
 
 // more than this many others today reads as this many
 const MOST_OTHERS: usize = 9;
@@ -49,30 +49,16 @@ pub fn view(theme: &Theme, monitor: &str) -> Option<Rectangle> {
 
     let mut items: Vec<Box<dyn Widget>> = vec![
         Box::new(dot),
-        Box::new(
-            Text::new(countdown)
-                .font(SANS)
-                .size(bar::TEXT)
-                .weight(bar::TEXT_WEIGHT)
-                .color(label_color),
-        ),
+        Box::new(role::small(countdown).color(label_color)),
     ];
 
     if others > 0 {
         items.push(Box::new(
-            Text::new(format!("+{}", others.min(MOST_OTHERS)))
-                .font(SANS)
-                .size(bar::TEXT)
-                .weight(bar::TEXT_WEIGHT)
-                .color(quiet_color),
+            role::small(format!("+{}", others.min(MOST_OTHERS))).color(quiet_color),
         ));
     }
 
-    let title = Text::new(shorten(&title, bar::EVENT_CHARS))
-        .font(SANS)
-        .size(bar::TEXT)
-        .weight(bar::TEXT_WEIGHT)
-        .color(label_color);
+    let title = role::small(shorten(&title, bar::EVENT_CHARS)).color(label_color);
 
     // the gap is part of the reveal, so it unfolds with the title instead of jumping in
     let title = reveal(title, bar::ITEM_GAP, amount);
@@ -85,9 +71,7 @@ pub fn view(theme: &Theme, monitor: &str) -> Option<Rectangle> {
         row.push(Box::new(title));
     }
 
-    Some(clickable(
-        Row::new(row).align(Center),
-        key,
-        |_| Surface::toggle(Kind::Dashboard),
-    ))
+    Some(clickable(Row::new(row).align(Center), key, |_| {
+        Surface::toggle(Kind::Dashboard)
+    }))
 }

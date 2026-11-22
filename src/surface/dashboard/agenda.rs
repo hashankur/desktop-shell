@@ -1,4 +1,4 @@
-use amane::{Center, Color, Column, Parent, Rectangle, Row, Service, Start, Text, Widget, children};
+use amane::{Center, Color, Column, Parent, Rectangle, Row, Service, Start, Widget, children};
 
 use super::parts::{label, line, small};
 use super::task;
@@ -6,7 +6,7 @@ use crate::calendar::days::{heading, hours, upcoming};
 use crate::calendar::{Calendar, Event, agenda};
 use crate::clock::Clock;
 use crate::tasks::{Task, Tasks};
-use crate::theme::{SANS, Theme, dash, space};
+use crate::theme::{Theme, dash, role, size, space};
 
 /*
  * the days under the month: today, then the next days that have something
@@ -34,7 +34,10 @@ pub fn view(theme: &Theme, monitor: &str, width: f32) -> Option<Column> {
     // what a day lists among the tasks: its own, and on today the ones gone by too
     let due_on = |day: i64| -> Vec<&Task> {
         due.iter()
-            .filter(|task| task.due.is_some_and(|due| due == day || (day == today && due < today)))
+            .filter(|task| {
+                task.due
+                    .is_some_and(|due| due == day || (day == today && due < today))
+            })
             .collect()
     };
 
@@ -44,9 +47,11 @@ pub fn view(theme: &Theme, monitor: &str, width: f32) -> Option<Column> {
     let mut left = dash::AGENDA_LINES;
     let mut groups: Vec<Box<dyn Widget>> = Vec::new();
 
-    for (day, on) in upcoming(events, today, agenda::AHEAD, offset, |day| !due_on(day).is_empty())
-        .into_iter()
-        .take(dash::AGENDA_DAYS)
+    for (day, on) in upcoming(events, today, agenda::AHEAD, offset, |day| {
+        !due_on(day).is_empty()
+    })
+    .into_iter()
+    .take(dash::AGENDA_DAYS)
     {
         if left == 0 {
             break;
@@ -55,8 +60,9 @@ pub fn view(theme: &Theme, monitor: &str, width: f32) -> Option<Column> {
         let mut lines: Vec<Box<dyn Widget>> = vec![Box::new(label(&heading(day, today), theme))];
 
         let day_tasks = due_on(day);
-        let (late, on_time): (Vec<&Task>, Vec<&Task>) =
-            day_tasks.into_iter().partition(|task| task.due.is_some_and(|due| due < day));
+        let (late, on_time): (Vec<&Task>, Vec<&Task>) = day_tasks
+            .into_iter()
+            .partition(|task| task.due.is_some_and(|due| due < day));
 
         let total = late.len() + on.len() + on_time.len();
 
@@ -95,7 +101,13 @@ pub fn view(theme: &Theme, monitor: &str, width: f32) -> Option<Column> {
                 _ => String::new(),
             };
 
-            rows.push(Box::new(entry(&hours(event, day, offset), &event.title, &trailing, state, theme)));
+            rows.push(Box::new(entry(
+                &hours(event, day, offset),
+                &event.title,
+                &trailing,
+                state,
+                theme,
+            )));
         }
 
         rows.extend(on_time.iter().map(|task| task_line(task)));
@@ -103,7 +115,10 @@ pub fn view(theme: &Theme, monitor: &str, width: f32) -> Option<Column> {
         lines.extend(rows.into_iter().take(shown));
 
         if total > shown {
-            lines.push(Box::new(small(format!("+{} more", total - shown), theme.outline)));
+            lines.push(Box::new(small(
+                format!("+{} more", total - shown),
+                theme.outline,
+            )));
         }
 
         left -= shown;
@@ -139,15 +154,11 @@ fn entry(time: &str, title: &str, trailing: &str, state: State, theme: &Theme) -
 
     let time = Rectangle::new()
         .width(dash::TIME)
-        .height(line(dash::AGENDA))
+        .height(line(size::BASE))
         .align_child(Start, Center)
         .child(small(time, quiet));
 
-    let title = Text::new(title)
-        .font(SANS)
-        .size(dash::AGENDA)
-        .color(loud)
-        .elide();
+    let title = role::body(title).color(loud).elide();
 
     Row::new(children![time, title, small(trailing, quiet)])
         .width(Parent)

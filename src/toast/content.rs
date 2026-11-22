@@ -1,12 +1,12 @@
 use std::time::SystemTime;
 
 use amane::{
-    Center, Column, Notification, Notifications, Pointer, Rectangle, Row, Text, Urgency, Widget,
+    Center, Column, Notification, Notifications, Pointer, Rectangle, Row, Urgency, Widget,
 };
 
 use crate::hover;
 use crate::text::plain;
-use crate::theme::{MONO, SANS, Theme, size, space, toast};
+use crate::theme::{Theme, line, role, size, space, toast, weight};
 
 /*
  * a line or two of text and nothing around it: who sent it and when, small;
@@ -24,16 +24,15 @@ pub fn view(note: &Notification, theme: &Theme, width: f32, monitor: &str) -> Co
         theme.on_surface_variant
     };
 
-    let head = Text::new(format!("{} · {}", sender(note.app_name()), age(note.received())))
-        .font(MONO)
-        .size(size::SM)
-        .weight(toast::WEIGHT)
-        .color(accent);
+    let head = role::label(format!(
+        "{} · {}",
+        sender(note.app_name()),
+        age(note.received())
+    ))
+    .color(accent);
 
-    let summary = Text::new(note.summary().to_string())
-        .font(SANS)
-        .size(size::MD)
-        .weight(toast::SUMMARY_WEIGHT)
+    let summary = role::row(note.summary().to_string())
+        .weight(weight::SEMIBOLD)
         .color(summary_color)
         .elide();
 
@@ -43,10 +42,7 @@ pub fn view(note: &Notification, theme: &Theme, width: f32, monitor: &str) -> Co
 
     if !body.is_empty() {
         lines.push(Box::new(
-            Text::new(body)
-                .font(SANS)
-                .size(toast::BODY)
-                .weight(toast::WEIGHT)
+            role::body(body)
                 .color(theme.on_surface)
                 .wrap()
                 .max_lines(toast::BODY_LINES),
@@ -98,11 +94,7 @@ fn actions(note: &Notification, theme: &Theme, monitor: &str) -> Row {
 
             let color = hover::mix(&key, theme.on_surface_variant, theme.primary);
 
-            let label = Text::new(action.label().to_lowercase())
-                .font(MONO)
-                .size(size::SM)
-                .weight(toast::WEIGHT)
-                .color(color);
+            let label = role::label(action.label().to_lowercase()).color(color);
 
             let width = Widget::width(&label);
             let target = action.key().to_string();
@@ -110,7 +102,7 @@ fn actions(note: &Notification, theme: &Theme, monitor: &str) -> Row {
             Box::new(
                 Rectangle::new()
                     .width(width)
-                    .height(size::SM * 1.5)
+                    .height(line(size::SM))
                     .align_child(Center, Center)
                     .cursor(Pointer)
                     .on_hover(move |inside| hover::set(&key, inside))

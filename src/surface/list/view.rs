@@ -1,12 +1,12 @@
 use amane::{
     Center, Color, Column, End, Monitor, Padding, Parent, Pointer, Rectangle, Row, Service, Start,
-    Text, Weight, Widget, children,
+    Text, Widget, children,
 };
 
 use super::{Entry, Group, ListState};
 use crate::hover;
 use crate::text::shorten;
-use crate::theme::{MONO, SANS, Theme, grid, list, size, space};
+use crate::theme::{LEADING_DISPLAY, Theme, grid, line, list, role, size, space};
 
 // what a list surface shows: its ghost word, its rows, its key hints, and what picking a row does.
 // `long_query` sets what is typed smaller, for a query that is a sentence rather than a name
@@ -30,7 +30,7 @@ pub struct Beside {
 
 // the list's fixed height, which anything shown beside it keeps to
 pub fn list_height() -> f32 {
-    size::MD * 1.5 * list::ROWS + space::MD * 2.0
+    line(size::MD) * list::ROWS + space::MD * 2.0
 }
 
 /*
@@ -45,14 +45,20 @@ pub fn view(theme: &Theme, monitor: &Monitor, mut spec: Spec) -> Rectangle {
 
     let width = grid::span(4, monitor.width as f32);
 
-    let query_height = size::LG * 1.1;
+    let query_height = size::DISPLAY * LEADING_DISPLAY;
     let list_height = list_height();
-    let meta_height = size::SM * 1.5;
+    let meta_height = line(size::SM);
 
     let total = query_height + space::LG + list_height + space::MD + meta_height;
 
     let column = Column::new(children![
-        query_line(&query, spec.placeholder, spec.long_query, theme, query_height),
+        query_line(
+            &query,
+            spec.placeholder,
+            spec.long_query,
+            theme,
+            query_height
+        ),
         spacer(space::LG),
         results(&spec, selected, theme, &monitor.name, list_height),
         spacer(space::MD),
@@ -71,7 +77,13 @@ pub fn view(theme: &Theme, monitor: &Monitor, mut spec: Spec) -> Rectangle {
         .child(column);
 
     let content = match spec.beside.take() {
-        Some(beside) => next_to(block, beside, query_height + space::LG, width, monitor.width as f32),
+        Some(beside) => next_to(
+            block,
+            beside,
+            query_height + space::LG,
+            width,
+            monitor.width as f32,
+        ),
         None => Row::new(children![block]),
     };
 
@@ -108,9 +120,9 @@ fn spacer(height: f32) -> Rectangle {
 // the one large element: what is typed, with a caret, or the ghost word before anything is
 fn query_line(query: &str, placeholder: &str, long: bool, theme: &Theme, height: f32) -> Rectangle {
     let (size, chars) = if long {
-        (list::LONG_QUERY, list::LONG_QUERY_CHARS)
+        (size::XL, list::LONG_QUERY_CHARS)
     } else {
-        (size::LG, list::QUERY_CHARS)
+        (size::DISPLAY, list::QUERY_CHARS)
     };
 
     let caret = Rectangle::new()
@@ -118,13 +130,7 @@ fn query_line(query: &str, placeholder: &str, long: bool, theme: &Theme, height:
         .height(size * list::CARET_HEIGHT)
         .fill(theme.primary);
 
-    let large = |text: String, color: Color| {
-        Text::new(text)
-            .font(SANS)
-            .weight(Weight::Light)
-            .size(size)
-            .color(color)
-    };
+    let large = |text: String, color: Color| role::query(text, size).color(color);
 
     let items: Vec<Box<dyn Widget>> = if query.is_empty() {
         vec![
@@ -174,7 +180,9 @@ fn results(spec: &Spec, selected: usize, theme: &Theme, monitor: &str, height: f
         for entry in &group.entries {
             let chosen = index == selected;
 
-            items.push(Box::new(row(entry, index, chosen, spec.pick, theme, monitor)));
+            items.push(Box::new(row(
+                entry, index, chosen, spec.pick, theme, monitor,
+            )));
 
             index += 1;
         }
@@ -188,10 +196,7 @@ fn results(spec: &Spec, selected: usize, theme: &Theme, monitor: &str, height: f
 }
 
 fn label(group: &Group, theme: &Theme) -> Text {
-    Text::new(group.label.to_uppercase())
-        .font(MONO)
-        .size(size::SM)
-        .color(theme.on_surface_variant)
+    role::label(group.label.to_uppercase()).color(theme.on_surface_variant)
 }
 
 // the chosen row and the one under the pointer both turn primary, as every hover does
@@ -208,22 +213,15 @@ fn row(
     let name_color = hover::mix_selected(&key, selected, theme.on_surface, theme.primary);
     let note_color = hover::mix_selected(&key, selected, theme.on_surface_variant, theme.primary);
 
-    let name = Text::new(entry.name.clone())
-        .font(SANS)
-        .size(size::MD)
-        .color(name_color)
-        .elide();
+    let name = role::row(entry.name.clone()).color(name_color).elide();
 
-    let note = Text::new(shorten(&entry.description, list::DESCRIPTION_CHARS))
-        .font(MONO)
-        .size(size::SM)
-        .color(note_color);
+    let note = role::label(shorten(&entry.description, list::DESCRIPTION_CHARS)).color(note_color);
 
     let target = entry.id.clone();
 
     Rectangle::new()
         .width(Parent)
-        .height(size::MD * 1.5)
+        .height(line(size::MD))
         .cursor(Pointer)
         .on_hover(move |inside| hover::set(&key, inside))
         .on_click(move |_| pick(&target))
@@ -240,10 +238,7 @@ fn row(
 fn meta(hints: &[&str], theme: &Theme, height: f32) -> Rectangle {
     let items: Vec<Box<dyn Widget>> = hints
         .iter()
-        .map(|hint| {
-            Box::new(Text::new(*hint).font(MONO).size(size::SM).color(theme.outline))
-                as Box<dyn Widget>
-        })
+        .map(|hint| Box::new(role::label(*hint).color(theme.outline)) as Box<dyn Widget>)
         .collect();
 
     Rectangle::new()

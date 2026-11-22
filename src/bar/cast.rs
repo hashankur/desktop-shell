@@ -1,11 +1,11 @@
-use amane::{Center, Rectangle, Row, Service, Text, Widget};
+use amane::{Center, Rectangle, Row, Service, Widget};
 
 use super::parts::{hoverable, icon, reveal};
 use crate::cast::{self, Cast};
 use crate::hover;
 use crate::icons;
 use crate::text::shorten;
-use crate::theme::{SANS, Theme, bar};
+use crate::theme::{Theme, bar, role};
 
 /*
  * the cast icon while a portal share runs, none otherwise; the apps watching
@@ -35,11 +35,7 @@ pub fn view(theme: &Theme, monitor: &str) -> Option<Rectangle> {
         viewers.join(", ")
     };
 
-    let label = Text::new(shorten(&label, bar::CAST_CHARS))
-        .font(SANS)
-        .size(bar::TEXT)
-        .weight(bar::TEXT_WEIGHT)
-        .color(theme.error);
+    let label = role::small(shorten(&label, bar::CAST_CHARS)).color(theme.error);
 
     // the gap is part of the reveal, so it unfolds with the names instead of jumping in
     if let Some(label) = reveal(label, bar::ITEM_GAP, amount) {

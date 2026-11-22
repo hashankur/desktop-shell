@@ -2,7 +2,7 @@ use amane::{Button, Center, Color, Image, Parent, Pointer, Rectangle, Text, Widg
 
 use crate::hover;
 use crate::icons;
-use crate::theme::{MONO, Theme, dash};
+use crate::theme::{Theme, role};
 
 // the small pieces every dashboard column is built from
 
@@ -12,7 +12,7 @@ pub fn spacer(height: f32) -> Rectangle {
 
 // times, ages and the like, in the small mono size
 pub fn small(text: impl Into<String>, color: Color) -> Text {
-    Text::new(text).font(MONO).size(dash::SMALL).color(color)
+    role::label(text).color(color)
 }
 
 // a block's name, in the small capitals every label uses
@@ -20,10 +20,8 @@ pub fn label(text: &str, theme: &Theme) -> Text {
     small(text.to_uppercase(), theme.on_surface_variant)
 }
 
-// how tall a line of text in a size sits, so rows line up whatever is in them
-pub fn line(size: f32) -> f32 {
-    size * 1.5
-}
+// how tall a line of text in a size sits (see theme::line)
+pub use crate::theme::line;
 
 /*
  * a symbolic icon that blends between two tints as the pointer comes and

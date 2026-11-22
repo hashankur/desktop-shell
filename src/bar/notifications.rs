@@ -1,11 +1,11 @@
-use amane::{Center, Notifications, Rectangle, Row, Service, Text, Widget};
+use amane::{Center, Notifications, Rectangle, Row, Service, Widget};
 
 use super::parts::{clickable, hover_icon};
 use crate::history;
 use crate::hover;
 use crate::surface::{Kind, Surface};
+use crate::theme::{Theme, bar, role};
 use crate::toast::Quiet;
-use crate::theme::{SANS, Theme, bar};
 
 /*
  * the bell and how many notifications are waiting, in the bar's right corner; a
@@ -42,13 +42,7 @@ pub fn view(theme: &Theme, monitor: &str) -> Option<Rectangle> {
     if count > 0 {
         let count_color = hover::mix(&key, theme.on_surface, theme.primary);
 
-        items.push(Box::new(
-            Text::new(count.to_string())
-                .font(SANS)
-                .size(bar::TEXT)
-                .weight(bar::TEXT_WEIGHT)
-                .color(count_color),
-        ));
+        items.push(Box::new(role::small(count.to_string()).color(count_color)));
     }
 
     Some(clickable(

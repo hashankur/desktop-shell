@@ -1,9 +1,9 @@
-use amane::{Center, Parent, Row, Service, Text, Widget};
+use amane::{Center, Parent, Row, Service, Widget};
 
 use super::parts::icon;
 use crate::compositor::Desktop;
 use crate::icons;
-use crate::theme::{SANS, Theme, bar};
+use crate::theme::{Theme, bar, role};
 
 // the focused app's symbolic icon, when it has one, and its title in the rest of the width
 pub fn view(theme: &Theme) -> Row {
@@ -24,14 +24,7 @@ pub fn view(theme: &Theme) -> Row {
         items.push(Box::new(icon(path)));
     }
 
-    items.push(Box::new(
-        Text::new(title)
-            .font(SANS)
-            .size(bar::TEXT)
-            .weight(bar::TEXT_WEIGHT)
-            .color(color)
-            .elide(),
-    ));
+    items.push(Box::new(role::small(title).color(color).elide()));
 
     Row::new(items)
         .width(Parent)
