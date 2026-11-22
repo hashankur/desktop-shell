@@ -32,7 +32,9 @@ impl Credentials {
      * turned down, so a sign-in can have the calendar and not tasks
      */
     pub fn granted(&self, scope: &str) -> bool {
-        self.scope.split_whitespace().any(|granted| granted == scope)
+        self.scope
+            .split_whitespace()
+            .any(|granted| granted == scope)
     }
 
     pub fn load() -> Option<Self> {
@@ -74,7 +76,12 @@ impl Credentials {
     fn to_text(&self) -> String {
         format!(
             "client_id={}\nclient_secret={}\nrefresh_token={}\naccess_token={}\nexpires={}\nscope={}\n",
-            self.client_id, self.client_secret, self.refresh_token, self.access_token, self.expires, self.scope
+            self.client_id,
+            self.client_secret,
+            self.refresh_token,
+            self.access_token,
+            self.expires,
+            self.scope
         )
     }
 }
@@ -95,7 +102,9 @@ mod tests {
             refresh_token: String::from("1//refresh"),
             access_token: String::from("ya29.access"),
             expires: 1_794_355_200,
-            scope: String::from("https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/tasks"),
+            scope: String::from(
+                "https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/tasks",
+            ),
         };
 
         assert_eq!(Credentials::parse(&credentials.to_text()), credentials);
@@ -105,5 +114,4 @@ mod tests {
         assert!(!credentials.granted("https://www.googleapis.com/auth/tasks.readonly"));
         assert!(!Credentials::default().granted("https://www.googleapis.com/auth/tasks"));
     }
-
 }

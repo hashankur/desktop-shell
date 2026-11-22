@@ -34,7 +34,8 @@ fn full_color(image: &str, icon: &str, app: &str) -> Option<PathBuf> {
 
     let (name, app) = (icon.trim(), app.trim());
 
-    let matches = |text: &str, wanted: &str| !wanted.is_empty() && text.eq_ignore_ascii_case(wanted);
+    let matches =
+        |text: &str, wanted: &str| !wanted.is_empty() && text.eq_ignore_ascii_case(wanted);
 
     Apps::read()
         .list()

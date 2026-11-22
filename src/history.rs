@@ -95,7 +95,11 @@ pub fn restored() -> Vec<Saved> {
 }
 
 pub fn restored_count() -> usize {
-    History::read().entries.iter().filter(|entry| entry.live.is_none()).count()
+    History::read()
+        .entries
+        .iter()
+        .filter(|entry| entry.live.is_none())
+        .count()
 }
 
 // a restored one dismissed
@@ -179,11 +183,17 @@ fn mirror(entries: &mut Vec<Saved>, next: &mut u64, seen: &[Saved], now: SystemT
             Some(entry) => {
                 let key = entry.key;
 
-                *entry = Saved { key, ..live.clone() };
+                *entry = Saved {
+                    key,
+                    ..live.clone()
+                };
             }
 
             None => {
-                entries.push(Saved { key: *next, ..live.clone() });
+                entries.push(Saved {
+                    key: *next,
+                    ..live.clone()
+                });
 
                 *next += 1;
             }
@@ -207,7 +217,9 @@ fn mirror(entries: &mut Vec<Saved>, next: &mut u64, seen: &[Saved], now: SystemT
 }
 
 fn save() {
-    let _one_at_a_time = SAVING.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _one_at_a_time = SAVING
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
 
     let text = store::encode(&History::read().entries);
 
@@ -247,14 +259,32 @@ mod tests {
         let now = SystemTime::now();
         let (mut entries, mut next) = (Vec::new(), 1);
 
-        assert!(mirror(&mut entries, &mut next, &[note(Some(1), "hi", now)], now));
+        assert!(mirror(
+            &mut entries,
+            &mut next,
+            &[note(Some(1), "hi", now)],
+            now
+        ));
         assert_eq!(entries.len(), 1);
 
         // nothing changed, so nothing is written
-        assert!(!mirror(&mut entries, &mut next, &[note(Some(1), "hi", now)], now));
+        assert!(!mirror(
+            &mut entries,
+            &mut next,
+            &[note(Some(1), "hi", now)],
+            now
+        ));
 
-        assert!(mirror(&mut entries, &mut next, &[note(Some(1), "hi again", now)], now));
-        assert_eq!((entries.len(), entries[0].summary.as_str(), entries[0].key), (1, "hi again", 1));
+        assert!(mirror(
+            &mut entries,
+            &mut next,
+            &[note(Some(1), "hi again", now)],
+            now
+        ));
+        assert_eq!(
+            (entries.len(), entries[0].summary.as_str(), entries[0].key),
+            (1, "hi again", 1)
+        );
     }
 
     #[test]
@@ -263,8 +293,14 @@ mod tests {
         let mut next = 3;
 
         let mut entries = vec![
-            Saved { key: 1, ..note(None, "old", now) },
-            Saved { key: 2, ..note(Some(1), "live", now) },
+            Saved {
+                key: 1,
+                ..note(None, "old", now)
+            },
+            Saved {
+                key: 2,
+                ..note(Some(1), "live", now)
+            },
         ];
 
         assert!(mirror(&mut entries, &mut next, &[], now));
@@ -280,11 +316,22 @@ mod tests {
         let mut next = 3;
 
         let mut entries = vec![
-            Saved { key: 1, ..note(None, "old", old) },
-            Saved { key: 2, ..note(Some(7), "live and old", old) },
+            Saved {
+                key: 1,
+                ..note(None, "old", old)
+            },
+            Saved {
+                key: 2,
+                ..note(Some(7), "live and old", old)
+            },
         ];
 
-        mirror(&mut entries, &mut next, &[note(Some(7), "live and old", old)], now);
+        mirror(
+            &mut entries,
+            &mut next,
+            &[note(Some(7), "live and old", old)],
+            now,
+        );
 
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].live, Some(7));
@@ -296,7 +343,10 @@ mod tests {
         let mut next = 1;
 
         let mut entries: Vec<Saved> = (0..history::MAX + 2)
-            .map(|index| Saved { key: index as u64, ..note(None, &index.to_string(), now) })
+            .map(|index| Saved {
+                key: index as u64,
+                ..note(None, &index.to_string(), now)
+            })
             .collect();
 
         mirror(&mut entries, &mut next, &[], now);

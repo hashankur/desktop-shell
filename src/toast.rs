@@ -9,8 +9,8 @@ use std::thread;
 use std::time::{Duration, SystemTime};
 
 use amane::{
-    Button, Horizontal, InputArea, Layer, LayerWindow, Monitor, Notification, Notifications, Parent,
-    Pointer, Rectangle, Service, Shadow, Size, Stack, Urgency, Vertical, Widget, Zone,
+    Button, Horizontal, InputArea, Layer, LayerWindow, Monitor, Notification, Notifications,
+    Parent, Pointer, Rectangle, Service, Shadow, Size, Stack, Urgency, Vertical, Widget, Zone,
 };
 
 use crate::compositor;
@@ -92,7 +92,8 @@ fn stamp(note: &Notification) -> (u32, SystemTime) {
 fn idle(received: SystemTime, left: Option<SystemTime>, now: SystemTime) -> f32 {
     let since = left.map_or(received, |left| left.max(received));
 
-    now.duration_since(since).map_or(0.0, |idle| idle.as_secs_f32())
+    now.duration_since(since)
+        .map_or(0.0, |idle| idle.as_secs_f32())
 }
 
 /*
@@ -112,7 +113,12 @@ fn pick(shown: &Option<Notification>, left: Option<SystemTime>) -> Option<Notifi
             || !quiet && idle(note.received(), left, now) < timing::TOAST
     };
 
-    Notifications::read().list().iter().rev().find(fresh).cloned()
+    Notifications::read()
+        .list()
+        .iter()
+        .rev()
+        .find(fresh)
+        .cloned()
 }
 
 /*
@@ -221,7 +227,10 @@ pub fn view(monitor: &Monitor) -> LayerWindow {
     place(LayerWindow::new().width(window_width).height(window_height))
         .visible(true)
         .input_region(vec![clickable])
-        .child(Stack::new(vec![Box::new(wash) as Box<dyn Widget>, Box::new(text)]))
+        .child(Stack::new(vec![
+            Box::new(wash) as Box<dyn Widget>,
+            Box::new(text),
+        ]))
 }
 
 // in the corner, under the bar; the text's own place on the grid is inside the window

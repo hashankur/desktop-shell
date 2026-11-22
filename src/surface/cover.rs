@@ -58,7 +58,11 @@ mod tests {
     use super::*;
 
     fn together(total: f32, scrim: f32) -> f32 {
-        let layers = [bar_tint(total, scrim), surface_tint(total, scrim), strip_tint(total, scrim)];
+        let layers = [
+            bar_tint(total, scrim),
+            surface_tint(total, scrim),
+            strip_tint(total, scrim),
+        ];
 
         1.0 - layers.iter().map(|alpha| 1.0 - alpha).product::<f32>()
     }

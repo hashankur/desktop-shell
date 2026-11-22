@@ -234,7 +234,6 @@ mod tests {
 
         assert_eq!(timeline.at(gone), (0.0, 0.0));
         assert!(!timeline.moving(gone));
-
     }
 
     #[test]

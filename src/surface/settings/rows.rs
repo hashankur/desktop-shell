@@ -23,8 +23,16 @@ pub enum Action {
     Volume,
     Brightness,
     // join, or leave the one joined; a locked network not joined before can't be joined from here yet
-    Network { ssid: String, active: bool, joinable: bool },
-    Device { path: String, connected: bool, paired: bool },
+    Network {
+        ssid: String,
+        active: bool,
+        joinable: bool,
+    },
+    Device {
+        path: String,
+        connected: bool,
+        paired: bool,
+    },
     Scan,
     Wallpaper(PathBuf),
     // a folder of wallpapers: enter opens it, and the way back out of one
@@ -59,18 +67,34 @@ pub fn rows(page: Page) -> Vec<Row> {
 fn quick() -> Vec<Row> {
     let mut rows = Vec::new();
 
-    rows.push(row("wi-fi", on_off(Network::read().wifi_enabled()), Action::Wifi));
+    rows.push(row(
+        "wi-fi",
+        on_off(Network::read().wifi_enabled()),
+        Action::Wifi,
+    ));
 
     let bluetooth = Bluetooth::read();
     if bluetooth.available() {
-        rows.push(row("bluetooth", on_off(bluetooth.powered()), Action::Bluetooth));
+        rows.push(row(
+            "bluetooth",
+            on_off(bluetooth.powered()),
+            Action::Bluetooth,
+        ));
     }
     drop(bluetooth);
 
-    rows.push(row("do not disturb", on_off(Quiet::read().on()), Action::Quiet));
+    rows.push(row(
+        "do not disturb",
+        on_off(Quiet::read().on()),
+        Action::Quiet,
+    ));
 
     if let Some(profile) = Settings::read().profile.clone() {
-        rows.push(row("power profile", profile.replace('-', " "), Action::Profile));
+        rows.push(row(
+            "power profile",
+            profile.replace('-', " "),
+            Action::Profile,
+        ));
     }
 
     let audio = Audio::read();
@@ -85,7 +109,11 @@ fn quick() -> Vec<Row> {
 
     let brightness = Brightness::read();
     if brightness.present() {
-        rows.push(row("brightness", brightness.percent().to_string(), Action::Brightness));
+        rows.push(row(
+            "brightness",
+            brightness.percent().to_string(),
+            Action::Brightness,
+        ));
     }
 
     rows
@@ -108,7 +136,11 @@ fn network() -> Vec<Row> {
         .filter(|point| !point.ssid().is_empty())
         .collect();
 
-    points.sort_by(|a, b| b.active().cmp(&a.active()).then(b.strength().cmp(&a.strength())));
+    points.sort_by(|a, b| {
+        b.active()
+            .cmp(&a.active())
+            .then(b.strength().cmp(&a.strength()))
+    });
 
     let mut rows: Vec<Row> = Vec::new();
 
@@ -139,7 +171,15 @@ fn network() -> Vec<Row> {
     }
 
     if rows.is_empty() {
-        rows.push(row(if network.connecting() { "joining" } else { "looking for networks" }, "", Action::Nothing));
+        rows.push(row(
+            if network.connecting() {
+                "joining"
+            } else {
+                "looking for networks"
+            },
+            "",
+            Action::Nothing,
+        ));
     }
 
     rows
@@ -157,7 +197,11 @@ fn bluetooth() -> Vec<Row> {
         return vec![row("bluetooth is off", "turn on", Action::Bluetooth)];
     }
 
-    let mut devices: Vec<_> = bluetooth.devices().iter().filter(|device| !device.name().is_empty()).collect();
+    let mut devices: Vec<_> = bluetooth
+        .devices()
+        .iter()
+        .filter(|device| !device.name().is_empty())
+        .collect();
 
     devices.sort_by(|a, b| {
         b.connected()
@@ -188,7 +232,11 @@ fn bluetooth() -> Vec<Row> {
         })
         .collect();
 
-    let scan = if bluetooth.scanning() { "stop scanning" } else { "scan for devices" };
+    let scan = if bluetooth.scanning() {
+        "stop scanning"
+    } else {
+        "scan for devices"
+    };
 
     rows.push(row(scan, "", Action::Scan));
 
@@ -222,7 +270,9 @@ fn appearance() -> Vec<Row> {
             .map(|name| format!("{}/", name.to_string_lossy()))
             .unwrap_or_default();
 
-        let holds_current = current.as_deref().is_some_and(|current| current.starts_with(&sub.path));
+        let holds_current = current
+            .as_deref()
+            .is_some_and(|current| current.starts_with(&sub.path));
 
         let value = if holds_current {
             format!("{} · current", sub.count)
@@ -239,7 +289,10 @@ fn appearance() -> Vec<Row> {
             .map(|stem| stem.to_string_lossy().into_owned())
             .unwrap_or_default();
 
-        let resolution = settings.pictures.get(path).and_then(|picture| picture.resolution());
+        let resolution = settings
+            .pictures
+            .get(path)
+            .and_then(|picture| picture.resolution());
 
         let value = match (current.as_deref() == Some(path.as_path()), resolution) {
             (true, Some(resolution)) => format!("current · {resolution}"),
@@ -251,7 +304,11 @@ fn appearance() -> Vec<Row> {
     }
 
     if here.folders.is_empty() && here.pictures.is_empty() {
-        rows.push(row("no wallpapers", "~/Pictures/Wallpapers", Action::Nothing));
+        rows.push(row(
+            "no wallpapers",
+            "~/Pictures/Wallpapers",
+            Action::Nothing,
+        ));
     }
 
     rows

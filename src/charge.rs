@@ -75,16 +75,28 @@ fn find() -> Option<PathBuf> {
         .ok()?
         .flatten()
         .map(|entry| entry.path())
-        .find(|path| read(path, "type").trim() == "Battery" && read(path, "scope").trim() != "Device")
+        .find(|path| {
+            read(path, "type").trim() == "Battery" && read(path, "scope").trim() != "Device"
+        })
 }
 
 fn remaining(battery: &Path) -> Option<Remaining> {
-    let read = |name: &str| fs::read_to_string(battery.join(name)).ok()?.trim().parse::<f64>().ok();
+    let read = |name: &str| {
+        fs::read_to_string(battery.join(name))
+            .ok()?
+            .trim()
+            .parse::<f64>()
+            .ok()
+    };
 
     // some batteries report charge and current instead of energy and power; the hours come out the same
     let (now, full, rate) = match (read("energy_now"), read("energy_full"), read("power_now")) {
         (Some(now), Some(full), Some(rate)) => (now, full, rate),
-        _ => (read("charge_now")?, read("charge_full")?, read("current_now")?),
+        _ => (
+            read("charge_now")?,
+            read("charge_full")?,
+            read("current_now")?,
+        ),
     };
 
     let status = fs::read_to_string(battery.join("status")).ok()?;

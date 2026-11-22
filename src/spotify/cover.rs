@@ -94,7 +94,14 @@ fn picture(url: &str) -> Option<PathBuf> {
     let partial = path.with_extension("part");
 
     let fetched = Command::new("curl")
-        .args(["--fail", "--silent", "--location", "--max-time", DOWNLOAD_SECONDS, "--output"])
+        .args([
+            "--fail",
+            "--silent",
+            "--location",
+            "--max-time",
+            DOWNLOAD_SECONDS,
+            "--output",
+        ])
         .arg(&partial)
         .arg(url)
         .status()
@@ -133,7 +140,10 @@ mod tests {
 
     #[test]
     fn a_local_cover_is_used_where_it_is() {
-        assert_eq!(picture("file:///tmp/cover.png"), Some(PathBuf::from("/tmp/cover.png")));
+        assert_eq!(
+            picture("file:///tmp/cover.png"),
+            Some(PathBuf::from("/tmp/cover.png"))
+        );
         assert_eq!(picture(""), None);
         assert_eq!(picture("data:image/png;base64,AAAA"), None);
     }

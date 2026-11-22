@@ -82,7 +82,9 @@ pub fn base64_url(bytes: &[u8]) -> String {
         let joined = chunk
             .iter()
             .enumerate()
-            .fold(0u32, |joined, (index, byte)| joined | u32::from(*byte) << (16 - 8 * index));
+            .fold(0u32, |joined, (index, byte)| {
+                joined | u32::from(*byte) << (16 - 8 * index)
+            });
 
         // n bytes carry n + 1 characters' worth of bits
         for index in 0..=chunk.len() {
@@ -99,7 +101,10 @@ pub fn random(length: usize) -> Option<String> {
 
     let mut bytes = vec![0u8; length];
 
-    File::open("/dev/urandom").ok()?.read_exact(&mut bytes).ok()?;
+    File::open("/dev/urandom")
+        .ok()?
+        .read_exact(&mut bytes)
+        .ok()?;
 
     // 256 isn't a multiple of 66, so a few characters come up slightly more often; harmless for a one-time secret
     Some(
@@ -139,7 +144,10 @@ mod tests {
     fn encodes_and_decodes() {
         let text = "4/0A b&c=d+é";
 
-        assert_eq!(percent("http://127.0.0.1:8080"), "http%3A%2F%2F127.0.0.1%3A8080");
+        assert_eq!(
+            percent("http://127.0.0.1:8080"),
+            "http%3A%2F%2F127.0.0.1%3A8080"
+        );
         assert_eq!(unpercent(&percent(text)), text);
         assert_eq!(unpercent("a+b%2"), "a b%2");
     }

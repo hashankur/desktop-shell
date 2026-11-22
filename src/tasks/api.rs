@@ -32,7 +32,8 @@ const TASKS: &str = r#"(.nextPageToken // ""),
  * page that fails fails the whole fetch, so the caller keeps what it had
  */
 pub fn everything(now: i64) -> Result<(Vec<List>, Vec<Task>), &'static str> {
-    let token = access_token(now).ok_or("couldn't renew the access token; if it keeps failing, sign in again")?;
+    let token = access_token(now)
+        .ok_or("couldn't renew the access token; if it keeps failing, sign in again")?;
 
     let mut lists: Vec<List> = Vec::new();
 
@@ -54,7 +55,9 @@ pub fn everything(now: i64) -> Result<(Vec<List>, Vec<Task>), &'static str> {
      * the listing; asking for it by its alias gives its id. if that fails
      * the order stays as it came
      */
-    if let Some(main) = get(&format!("{API}/users/@me/lists/@default"), &token).and_then(|body| jq(".id // \"\"", &body)) {
+    if let Some(main) = get(&format!("{API}/users/@me/lists/@default"), &token)
+        .and_then(|body| jq(".id // \"\"", &body))
+    {
         main_first(&mut lists, main.trim());
     }
 
@@ -62,7 +65,11 @@ pub fn everything(now: i64) -> Result<(Vec<List>, Vec<Task>), &'static str> {
 
     for list in &lists {
         let url = format!("{API}/lists/{}/tasks", percent(&list.id));
-        let query = [("showCompleted", "false"), ("showHidden", "false"), ("showAssigned", "true")];
+        let query = [
+            ("showCompleted", "false"),
+            ("showHidden", "false"),
+            ("showAssigned", "true"),
+        ];
 
         for line in pages(&url, &query, TASKS, &token).ok_or("couldn't fetch a task list")? {
             if let Some(task) = parse_line(&line, &list.id) {
@@ -89,10 +96,20 @@ fn main_first(lists: &mut Vec<List>, id: &str) {
  * each task's place in its list, which google gives as text that sorts
  */
 pub fn sort(tasks: &mut [Task], lists: &[List]) {
-    let order = |task: &Task| lists.iter().position(|list| list.id == task.list).unwrap_or(usize::MAX);
+    let order = |task: &Task| {
+        lists
+            .iter()
+            .position(|list| list.id == task.list)
+            .unwrap_or(usize::MAX)
+    };
 
     tasks.sort_by(|a, b| {
-        (a.due.is_none(), a.due, order(a), &a.position).cmp(&(b.due.is_none(), b.due, order(b), &b.position))
+        (a.due.is_none(), a.due, order(a), &a.position).cmp(&(
+            b.due.is_none(),
+            b.due,
+            order(b),
+            &b.position,
+        ))
     });
 }
 
@@ -118,7 +135,11 @@ fn pages(url: &str, query: &[(&str, &str)], filter: &str, token: &str) -> Option
 
         let token_line = page_lines.next().unwrap_or_default().to_string();
 
-        lines.extend(page_lines.filter(|line| !line.is_empty()).map(str::to_string));
+        lines.extend(
+            page_lines
+                .filter(|line| !line.is_empty())
+                .map(str::to_string),
+        );
 
         if token_line.is_empty() {
             return Some(lines);
@@ -165,7 +186,9 @@ pub fn set_done(list: &str, id: &str, done: bool, now: i64) -> Result<(), &'stat
 
     let url = format!("{API}/lists/{}/tasks/{}", percent(list), percent(id));
 
-    send("PATCH", &url, &token, body).map(|_| ()).ok_or("couldn't change a task")
+    send("PATCH", &url, &token, body)
+        .map(|_| ())
+        .ok_or("couldn't change a task")
 }
 
 /*
@@ -181,8 +204,12 @@ pub fn add(list: &str, title: &str, due: Option<i64>, now: i64) -> Result<String
         "jq",
         &[
             "-nc",
-            "--arg", "title", title,
-            "--arg", "due", &due,
+            "--arg",
+            "title",
+            title,
+            "--arg",
+            "due",
+            &due,
             r#"{title: $title} + (if $due == "" then {} else {due: $due} end)"#,
         ],
         "",
@@ -250,8 +277,14 @@ mod tests {
         };
 
         let lists = [
-            List { id: String::from("a"), title: String::new() },
-            List { id: String::from("b"), title: String::new() },
+            List {
+                id: String::from("a"),
+                title: String::new(),
+            },
+            List {
+                id: String::from("b"),
+                title: String::new(),
+            },
         ];
 
         let mut tasks = [
@@ -266,12 +299,18 @@ mod tests {
 
         let order: Vec<&str> = tasks.iter().map(|task| task.id.as_str()).collect();
 
-        assert_eq!(order, ["a first", "a second", "b first", "later", "undated"]);
+        assert_eq!(
+            order,
+            ["a first", "a second", "b first", "later", "undated"]
+        );
     }
 
     #[test]
     fn puts_the_main_list_first() {
-        let list = |id: &str| List { id: id.to_string(), title: String::new() };
+        let list = |id: &str| List {
+            id: id.to_string(),
+            title: String::new(),
+        };
         let mut lists = vec![list("work"), list("main"), list("groceries")];
 
         main_first(&mut lists, "main");

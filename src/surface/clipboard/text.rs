@@ -44,7 +44,10 @@ mod tests {
     fn indentation_survives_wrapping() {
         let text = tidy("fn a() {\n\tlet b = 1;\r\n  c\n\n\n");
 
-        assert_eq!(text, "fn a() {\n\u{a0}\u{a0}\u{a0}\u{a0}let b = 1;\n\u{a0}\u{a0}c");
+        assert_eq!(
+            text,
+            "fn a() {\n\u{a0}\u{a0}\u{a0}\u{a0}let b = 1;\n\u{a0}\u{a0}c"
+        );
     }
 
     #[test]
@@ -56,7 +59,9 @@ mod tests {
     fn code_is_told_from_prose() {
         assert!(looks_like_code("fn a() {\n    b\n}"));
         assert!(looks_like_code("let a = 1;\nlet b = 2;"));
-        assert!(!looks_like_code("## Summary\n\nThe calendar now fetches the month."));
+        assert!(!looks_like_code(
+            "## Summary\n\nThe calendar now fetches the month."
+        ));
         assert!(!looks_like_code("    one indented line"));
     }
 }

@@ -57,11 +57,22 @@ pub fn scheme(image: &Path) -> Option<String> {
  * keeps the colors there are instead of replacing them with nonsense
  */
 fn checked(text: &str) -> Option<String> {
-    let lines: Vec<&str> = text.lines().map(str::trim).filter(|line| well_formed(line)).collect();
+    let lines: Vec<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| well_formed(line))
+        .collect();
 
-    let has = |role: &str| lines.iter().any(|line| line.starts_with(&format!("{role}=")));
+    let has = |role: &str| {
+        lines
+            .iter()
+            .any(|line| line.starts_with(&format!("{role}=")))
+    };
 
-    if !["primary", "surface", "on_surface"].iter().all(|role| has(role)) {
+    if !["primary", "surface", "on_surface"]
+        .iter()
+        .all(|role| has(role))
+    {
         return None;
     }
 
@@ -76,7 +87,9 @@ fn well_formed(line: &str) -> bool {
     let digits = hex.strip_prefix('#').unwrap_or("");
 
     !role.is_empty()
-        && role.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+        && role
+            .bytes()
+            .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
         && digits.len() == 6
         && digits.bytes().all(|byte| byte.is_ascii_hexdigit())
 }

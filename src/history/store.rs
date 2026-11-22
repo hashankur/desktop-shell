@@ -133,7 +133,10 @@ mod tests {
 
     #[test]
     fn a_line_that_does_not_read_is_skipped() {
-        let text = format!("junk\nnot-a-number\ta\tb\tc\td\te\n{}", encode(&[saved("kept", 5)]));
+        let text = format!(
+            "junk\nnot-a-number\ta\tb\tc\td\te\n{}",
+            encode(&[saved("kept", 5)])
+        );
 
         assert_eq!(decode(&text), [saved("kept", 5)]);
     }

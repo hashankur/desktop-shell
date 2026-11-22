@@ -24,13 +24,18 @@ pub fn view(theme: &Theme, monitor: &str) -> Option<Rectangle> {
     let amount = hover::amount(&key);
     let label = if charging { "charging" } else { "bat" };
 
-    let mut readings: Vec<Box<dyn Widget>> = vec![Box::new(reading(format!("{percent}%"), label, theme))];
+    let mut readings: Vec<Box<dyn Widget>> =
+        vec![Box::new(reading(format!("{percent}%"), label, theme))];
 
     // read only while it shows, so its estimate doesn't redraw the bar the rest of the time
     let remaining = (amount > 0.0).then(|| Charge::read().remaining()).flatten();
 
     if let Some(remaining) = remaining {
-        let label = if remaining.charging { "to full" } else { "left" };
+        let label = if remaining.charging {
+            "to full"
+        } else {
+            "left"
+        };
         let time = reading(charge::duration(remaining.minutes), label, theme);
 
         if let Some(time) = reveal(time, bar::READING_GAP, amount) {

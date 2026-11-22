@@ -3,8 +3,8 @@ use std::thread;
 
 use amane::{Audio, Bluetooth, Brightness, Network, Service};
 
-use super::{Settings, browse};
 use super::rows::Action;
+use super::{Settings, browse};
 use crate::theme::settings::STEP;
 use crate::toast::Quiet;
 use crate::wallpaper;
@@ -36,7 +36,11 @@ pub fn run(action: &Action) {
 
         Action::Brightness => {}
 
-        Action::Network { ssid, active, joinable } => {
+        Action::Network {
+            ssid,
+            active,
+            joinable,
+        } => {
             if *active {
                 Network::disconnect();
             } else if *joinable {
@@ -44,7 +48,11 @@ pub fn run(action: &Action) {
             }
         }
 
-        Action::Device { path, connected, paired } => {
+        Action::Device {
+            path,
+            connected,
+            paired,
+        } => {
             if *connected {
                 Bluetooth::disconnect(path);
             } else if *paired {

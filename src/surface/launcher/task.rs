@@ -128,7 +128,11 @@ fn matching<'a>(title: &str, tasks: &'a [Task], room: usize) -> Vec<&'a Task> {
 
     scored.sort_by(|a, b| b.0.total_cmp(&a.0));
 
-    scored.into_iter().take(room).map(|(_, task)| task).collect()
+    scored
+        .into_iter()
+        .take(room)
+        .map(|(_, task)| task)
+        .collect()
 }
 
 /*
@@ -141,7 +145,9 @@ pub fn run(id: &str) -> bool {
 
     match fields.next() {
         Some(ADD) => {
-            if let (Some(list_id), Some(day), Some(title)) = (fields.next(), fields.next(), fields.next()) {
+            if let (Some(list_id), Some(day), Some(title)) =
+                (fields.next(), fields.next(), fields.next())
+            {
                 tasks::add(list_id, title, day.parse().ok());
                 list::set_query(READY);
             }
@@ -191,7 +197,10 @@ mod tests {
 
         assert!(matching("", &tasks, 9).is_empty());
 
-        let found: Vec<&str> = matching("milk", &tasks, 9).iter().map(|task| task.title.as_str()).collect();
+        let found: Vec<&str> = matching("milk", &tasks, 9)
+            .iter()
+            .map(|task| task.title.as_str())
+            .collect();
 
         assert_eq!(found, ["buy oat milk"]);
     }

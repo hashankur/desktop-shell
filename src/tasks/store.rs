@@ -61,7 +61,11 @@ pub fn save(lists: &[List], tasks: &[Task]) {
     let mut text = String::new();
 
     for list in lists {
-        text.push_str(&format!("list\t{}\t{}\n", clean(&list.id), clean(&list.title)));
+        text.push_str(&format!(
+            "list\t{}\t{}\n",
+            clean(&list.id),
+            clean(&list.title)
+        ));
     }
 
     for task in tasks {
@@ -101,7 +105,10 @@ mod tests {
     fn reads_a_task_line() {
         let task = parse_task("t1\tlist\t20405\t0001\tpay\tthe bill".splitn(5, '\t')).unwrap();
 
-        assert_eq!((task.id.as_str(), task.list.as_str(), task.due), ("t1", "list", Some(20405)));
+        assert_eq!(
+            (task.id.as_str(), task.list.as_str(), task.due),
+            ("t1", "list", Some(20405))
+        );
         assert_eq!(task.title, "pay\tthe bill");
 
         let undated = parse_task("t2\tlist\t\t0002\tsomeday".splitn(5, '\t')).unwrap();

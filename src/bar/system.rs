@@ -27,9 +27,12 @@ pub fn view(theme: &Theme, monitor: &str) -> Rectangle {
     .map(|part| Box::new(part) as Box<dyn Widget>)
     .collect();
 
-    let row = Row::new(children![rings(&stats, theme), Row::new(detail).align(Center)])
-        .gap(bar::ITEM_GAP)
-        .align(Center);
+    let row = Row::new(children![
+        rings(&stats, theme),
+        Row::new(detail).align(Center)
+    ])
+    .gap(bar::ITEM_GAP)
+    .align(Center);
 
     hoverable(row, key)
 }
@@ -52,7 +55,13 @@ impl Stats {
         let (gpu, temp, celsius) = (sensors.gpu(), sensors.temp(), sensors.celsius());
         drop(sensors);
 
-        Self { cpu, memory, gpu, temp, celsius }
+        Self {
+            cpu,
+            memory,
+            gpu,
+            temp,
+            celsius,
+        }
     }
 }
 
@@ -76,7 +85,9 @@ fn readings(stats: &Stats, theme: &Theme) -> Row {
         Some((percent(stats.cpu), "cpu")),
         Some((percent(stats.memory), "mem")),
         stats.gpu.map(|gpu| (percent(gpu), "gpu")),
-        stats.celsius.map(|celsius| (format!("{}°", celsius.round()), "temp")),
+        stats
+            .celsius
+            .map(|celsius| (format!("{}°", celsius.round()), "temp")),
     ];
 
     let readings: Vec<Box<dyn Widget>> = values

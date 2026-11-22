@@ -61,7 +61,9 @@ impl Surface {
 
     // whether this output is where the surface is, open or fading out
     fn on_output(&self, monitor: &str) -> bool {
-        self.output.as_deref().is_none_or(|output| output == monitor)
+        self.output
+            .as_deref()
+            .is_none_or(|output| output == monitor)
     }
 
     pub fn open(kind: Kind) {
@@ -136,7 +138,11 @@ pub fn view(monitor: &Monitor) -> LayerWindow {
     let (open, last) = (surface.open, surface.last);
     drop(surface);
 
-    let cover::Cover { here, drawn, motion } = cover(&monitor.name);
+    let cover::Cover {
+        here,
+        drawn,
+        motion,
+    } = cover(&monitor.name);
 
     // the dashboard and settings sit at the top, so they come down from above; the others rise into place
     let shift = match open.or(last) {
@@ -158,14 +164,22 @@ pub fn view(monitor: &Monitor) -> LayerWindow {
     let scrim = Rectangle::new()
         .width(Parent)
         .height(Parent)
-        .fill(theme::faded(theme.scrim, cover::surface_tint(SCRIM_OPACITY, motion.scrim)))
+        .fill(theme::faded(
+            theme.scrim,
+            cover::surface_tint(SCRIM_OPACITY, motion.scrim),
+        ))
         .on_click(|_| Surface::close());
 
     // the window runs under the bar too, so the content starts below it, where it always has
     let content = Rectangle::new()
         .width(Parent)
         .height(Parent)
-        .padding(Padding { top: theme::bar::HEIGHT, right: 0.0, bottom: 0.0, left: 0.0 })
+        .padding(Padding {
+            top: theme::bar::HEIGHT,
+            right: 0.0,
+            bottom: 0.0,
+            left: 0.0,
+        })
         .opacity(motion.content)
         .translate(0.0, shift)
         .child(content);

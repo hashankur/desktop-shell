@@ -139,7 +139,10 @@ mod tests {
     fn warns_once_per_level_and_again_once_it_got_worse() {
         assert_eq!(fire(None, Some(Level::Low)), Some(Level::Low));
         assert_eq!(fire(Some(Level::Low), Some(Level::Low)), None);
-        assert_eq!(fire(Some(Level::Low), Some(Level::Critical)), Some(Level::Critical));
+        assert_eq!(
+            fire(Some(Level::Low), Some(Level::Critical)),
+            Some(Level::Critical)
+        );
         assert_eq!(fire(Some(Level::Critical), Some(Level::Low)), None);
 
         // not low, or plugged in

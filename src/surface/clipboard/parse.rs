@@ -130,4 +130,3 @@ mod tests {
         assert!(clips("").is_empty());
     }
 }
-

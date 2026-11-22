@@ -103,7 +103,10 @@ fn apply(path: PathBuf) {
             }
         }
 
-        None => eprintln!("yohaku: kept the colors, matugen gave nothing for {}", path.display()),
+        None => eprintln!(
+            "yohaku: kept the colors, matugen gave nothing for {}",
+            path.display()
+        ),
     }
 
     let line = format!("{}\n", path.display());

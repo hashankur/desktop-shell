@@ -23,7 +23,12 @@ pub fn parse(text: &str, offset: i64) -> Option<(i64, bool)> {
     let minutes = number(text.get(14..16)?)?;
     let seconds = number(text.get(17..19)?)?;
 
-    if text.get(13..14)? != ":" || text.get(16..17)? != ":" || hours > 23 || minutes > 59 || seconds > 60 {
+    if text.get(13..14)? != ":"
+        || text.get(16..17)? != ":"
+        || hours > 23
+        || minutes > 59
+        || seconds > 60
+    {
         return None;
     }
 
@@ -48,7 +53,10 @@ pub fn parse(text: &str, offset: i64) -> Option<(i64, bool)> {
         }
     };
 
-    Some((days * DAY + hours * 3600 + minutes * 60 + seconds - zone_offset, false))
+    Some((
+        days * DAY + hours * 3600 + minutes * 60 + seconds - zone_offset,
+        false,
+    ))
 }
 
 // "2026-11-11" as days since 1970
@@ -119,30 +127,48 @@ mod tests {
         let nine_utc = ELEVENTH + 9 * 3600;
 
         assert_eq!(parse("2026-11-11T09:00:00Z", 0), Some((nine_utc, false)));
-        assert_eq!(parse("2026-11-11T09:00:00.000Z", 0), Some((nine_utc, false)));
-        assert_eq!(parse("2026-11-11T14:30:00+05:30", 0), Some((nine_utc, false)));
-        assert_eq!(parse("2026-11-11T04:00:00-05:00", 0), Some((nine_utc, false)));
+        assert_eq!(
+            parse("2026-11-11T09:00:00.000Z", 0),
+            Some((nine_utc, false))
+        );
+        assert_eq!(
+            parse("2026-11-11T14:30:00+05:30", 0),
+            Some((nine_utc, false))
+        );
+        assert_eq!(
+            parse("2026-11-11T04:00:00-05:00", 0),
+            Some((nine_utc, false))
+        );
     }
 
     #[test]
     fn reads_a_bare_date_as_local_midnight() {
         // at +05:30, local midnight is 18:30 utc the day before
-        assert_eq!(
-            parse("2026-11-11", 19_800),
-            Some((ELEVENTH - 19_800, true))
-        );
+        assert_eq!(parse("2026-11-11", 19_800), Some((ELEVENTH - 19_800, true)));
     }
 
     #[test]
     fn refuses_what_it_cannot_read() {
-        for text in ["", "2026-11", "2026/11/11", "2026-13-01", "2026-11-11T25:00:00Z", "2026-11-11T09:00:00", "2026-11-11T09:00:00+0530", "tomorrow!!"] {
+        for text in [
+            "",
+            "2026-11",
+            "2026/11/11",
+            "2026-13-01",
+            "2026-11-11T25:00:00Z",
+            "2026-11-11T09:00:00",
+            "2026-11-11T09:00:00+0530",
+            "tomorrow!!",
+        ] {
             assert_eq!(parse(text, 0), None, "{text}");
         }
     }
 
     #[test]
     fn writes_the_window_for_google() {
-        assert_eq!(rfc3339(ELEVENTH + 9 * 3600 + 5 * 60 + 7), "2026-11-11T09:05:07Z");
+        assert_eq!(
+            rfc3339(ELEVENTH + 9 * 3600 + 5 * 60 + 7),
+            "2026-11-11T09:05:07Z"
+        );
     }
 
     #[test]

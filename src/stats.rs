@@ -72,7 +72,8 @@ impl Service for Sensors {
 impl Sensors {
     // 0 to 1, or None without a sensor
     pub fn temp(&self) -> Option<f32> {
-        self.temp.map(|celsius| (celsius / TEMP_FULL).clamp(0.0, 1.0))
+        self.temp
+            .map(|celsius| (celsius / TEMP_FULL).clamp(0.0, 1.0))
     }
 
     // the same reading in degrees, for the bar's hover readout

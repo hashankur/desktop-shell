@@ -24,10 +24,14 @@ const POLL: Duration = Duration::from_millis(200);
  * `client` is the json google cloud gives for a desktop client
  */
 pub fn start(client: &Path) -> Result<(), String> {
-    let json = fs::read_to_string(client).map_err(|error| format!("can't read {}: {error}", client.display()))?;
+    let json = fs::read_to_string(client)
+        .map_err(|error| format!("can't read {}: {error}", client.display()))?;
 
-    let fields = jq(r#"(.installed // .web // {}) | .client_id // "", .client_secret // """#, &json)
-        .ok_or("that file isn't a google client json")?;
+    let fields = jq(
+        r#"(.installed // .web // {}) | .client_id // "", .client_secret // """#,
+        &json,
+    )
+    .ok_or("that file isn't a google client json")?;
 
     let mut lines = fields.lines();
     let (client_id, client_secret) = (
@@ -39,8 +43,12 @@ pub fn start(client: &Path) -> Result<(), String> {
         return Err(String::from("no client_id and client_secret in that file"));
     }
 
-    let listener = TcpListener::bind("127.0.0.1:0").map_err(|error| format!("can't listen: {error}"))?;
-    let port = listener.local_addr().map_err(|error| error.to_string())?.port();
+    let listener =
+        TcpListener::bind("127.0.0.1:0").map_err(|error| format!("can't listen: {error}"))?;
+    let port = listener
+        .local_addr()
+        .map_err(|error| error.to_string())?
+        .port();
 
     let verifier = random(64).ok_or("can't read /dev/urandom")?;
     let state = random(32).ok_or("can't read /dev/urandom")?;
@@ -92,7 +100,10 @@ pub fn start(client: &Path) -> Result<(), String> {
             return;
         };
 
-        let Some(fields) = jq(r#".refresh_token // "", .access_token // "", .expires_in // 0, .scope // """#, &reply) else {
+        let Some(fields) = jq(
+            r#".refresh_token // "", .access_token // "", .expires_in // 0, .scope // """#,
+            &reply,
+        ) else {
             return;
         };
 
@@ -100,7 +111,10 @@ pub fn start(client: &Path) -> Result<(), String> {
         let (refresh_token, access_token, lasts, scope) = (
             lines.next().unwrap_or_default().to_string(),
             lines.next().unwrap_or_default().to_string(),
-            lines.next().and_then(|lasts| lasts.parse::<i64>().ok()).unwrap_or(0),
+            lines
+                .next()
+                .and_then(|lasts| lasts.parse::<i64>().ok())
+                .unwrap_or(0),
             lines.next().unwrap_or_default().to_string(),
         );
 
@@ -190,8 +204,14 @@ fn answer(mut stream: TcpStream, state: &str) -> Reply {
     let reply = parse_request(&request, state);
 
     let (status, text) = match reply {
-        Reply::Code(_) => ("200 OK", "yohaku is signed in to google. this tab can be closed."),
-        Reply::Refused => ("200 OK", "yohaku was not signed in. this tab can be closed."),
+        Reply::Code(_) => (
+            "200 OK",
+            "yohaku is signed in to google. this tab can be closed.",
+        ),
+        Reply::Refused => (
+            "200 OK",
+            "yohaku was not signed in. this tab can be closed.",
+        ),
         Reply::Other => ("404 Not Found", "not here."),
     };
 
@@ -252,7 +272,10 @@ mod tests {
 
         assert!(matches!(parse_request(request, "abc"), Reply::Code(code) if code == "4/0Ab"));
         assert!(matches!(parse_request(request, "other"), Reply::Other));
-        assert!(matches!(parse_request("GET /favicon.ico HTTP/1.1\r\n", "abc"), Reply::Other));
+        assert!(matches!(
+            parse_request("GET /favicon.ico HTTP/1.1\r\n", "abc"),
+            Reply::Other
+        ));
         assert!(matches!(
             parse_request("GET /?state=abc&error=access_denied HTTP/1.1\r\n", "abc"),
             Reply::Refused

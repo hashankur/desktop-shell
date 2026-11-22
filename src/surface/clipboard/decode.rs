@@ -48,12 +48,18 @@ static WANTED: Mutex<String> = Mutex::new(String::new());
  * for last is kept
  */
 pub fn want(clip: &Clip) {
-    if Clipboard::read().preview.as_ref().is_some_and(|preview| preview.id == clip.id) {
+    if Clipboard::read()
+        .preview
+        .as_ref()
+        .is_some_and(|preview| preview.id == clip.id)
+    {
         return;
     }
 
     {
-        let mut wanted = WANTED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut wanted = WANTED
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
 
         if *wanted == clip.id {
             return;
@@ -67,7 +73,9 @@ pub fn want(clip: &Clip) {
     thread::spawn(move || {
         let body = body(&clip);
 
-        let mut wanted = WANTED.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut wanted = WANTED
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
 
         if *wanted != clip.id {
             return;
@@ -252,4 +260,3 @@ mod tests {
         assert!(read("1; rm -rf ~", 10).is_none());
     }
 }
-

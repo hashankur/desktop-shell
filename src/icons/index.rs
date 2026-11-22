@@ -24,9 +24,15 @@ fn data_dirs() -> Vec<PathBuf> {
         }
     }
 
-    let shared = env::var("XDG_DATA_DIRS").unwrap_or_else(|_| String::from("/usr/local/share:/usr/share"));
+    let shared =
+        env::var("XDG_DATA_DIRS").unwrap_or_else(|_| String::from("/usr/local/share:/usr/share"));
 
-    dirs.extend(shared.split(':').filter(|dir| !dir.is_empty()).map(PathBuf::from));
+    dirs.extend(
+        shared
+            .split(':')
+            .filter(|dir| !dir.is_empty())
+            .map(PathBuf::from),
+    );
 
     dirs
 }
@@ -46,7 +52,9 @@ pub fn index_symbolic() -> HashMap<String, PathBuf> {
                     };
 
                     if let Some(name) = file.strip_suffix(SUFFIX) {
-                        index.entry(name.to_string()).or_insert_with(|| path.to_path_buf());
+                        index
+                            .entry(name.to_string())
+                            .or_insert_with(|| path.to_path_buf());
                     }
                 });
             }
@@ -67,7 +75,10 @@ pub fn index_apps() -> HashMap<String, String> {
         let applications = dir.join("applications");
 
         walk(&applications, &mut |path| {
-            if path.extension().is_none_or(|extension| extension != "desktop") {
+            if path
+                .extension()
+                .is_none_or(|extension| extension != "desktop")
+            {
                 return;
             }
 
@@ -90,7 +101,9 @@ pub fn index_apps() -> HashMap<String, String> {
             let class = entry_key(&text, "StartupWMClass");
 
             for key in [id, class].into_iter().flatten() {
-                index.entry(key.to_lowercase()).or_insert_with(|| icon.clone());
+                index
+                    .entry(key.to_lowercase())
+                    .or_insert_with(|| icon.clone());
             }
         });
     }
@@ -156,7 +169,8 @@ mod tests {
 
     #[test]
     fn reads_only_the_desktop_entry_group() {
-        let text = "[Desktop Entry]\nName=Zen\nIcon=zen-browser\n\n[Desktop Action new]\nIcon=other\n";
+        let text =
+            "[Desktop Entry]\nName=Zen\nIcon=zen-browser\n\n[Desktop Action new]\nIcon=other\n";
 
         assert_eq!(entry_key(text, "Icon").as_deref(), Some("zen-browser"));
         assert_eq!(entry_key(text, "StartupWMClass"), None);

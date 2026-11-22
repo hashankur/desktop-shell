@@ -112,7 +112,10 @@ mod tests {
     fn nothing_matching_says_so() {
         let found = groups("zzz");
 
-        assert_eq!(found.first().map(|group| group.label), Some("no such command"));
+        assert_eq!(
+            found.first().map(|group| group.label),
+            Some("no such command")
+        );
         assert!(names(&found).is_empty());
     }
 }

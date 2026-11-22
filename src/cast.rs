@@ -107,9 +107,16 @@ pub fn viewers() -> Vec<String> {
     }
 
     let apps = Apps::read();
-    let entries: Vec<(&str, &str)> = apps.list().iter().map(|app| (app.name(), app.exec())).collect();
+    let entries: Vec<(&str, &str)> = apps
+        .list()
+        .iter()
+        .map(|app| (app.name(), app.exec()))
+        .collect();
 
-    let mut names: Vec<String> = viewers.iter().map(|viewer| label(viewer, &entries)).collect();
+    let mut names: Vec<String> = viewers
+        .iter()
+        .map(|viewer| label(viewer, &entries))
+        .collect();
 
     // two streams from one app are one viewer
     names.sort();
@@ -181,7 +188,11 @@ fn label(viewer: &Viewer, entries: &[(&str, &str)]) -> String {
             entries
                 .iter()
                 .find(|(_, exec)| runs(exec) == binary)
-                .or_else(|| entries.iter().find(|(_, exec)| runs(exec).starts_with(&variant)))
+                .or_else(|| {
+                    entries
+                        .iter()
+                        .find(|(_, exec)| runs(exec).starts_with(&variant))
+                })
         })
         .flatten();
 
@@ -228,7 +239,10 @@ mod tests {
         let (sources, viewers) = parse("1\tslack\u{1f}Slack\u{1e}obs\u{1f}OBS").unwrap_or_default();
 
         assert_eq!(sources, 1);
-        assert_eq!(viewers, vec![viewer("slack", "Slack"), viewer("obs", "OBS")]);
+        assert_eq!(
+            viewers,
+            vec![viewer("slack", "Slack"), viewer("obs", "OBS")]
+        );
     }
 
     #[test]
@@ -245,7 +259,10 @@ mod tests {
 
     #[test]
     fn names_a_viewer_by_the_entry_that_runs_it() {
-        let entries = [("Helium", "/nix/store/abc-helium/bin/helium %U"), ("Slack", "slack -s %U")];
+        let entries = [
+            ("Helium", "/nix/store/abc-helium/bin/helium %U"),
+            ("Slack", "slack -s %U"),
+        ];
 
         assert_eq!(label(&viewer("helium", "Helium input"), &entries), "Helium");
         assert_eq!(label(&viewer(".slack-wrapped", ""), &entries), "Slack");
@@ -253,10 +270,16 @@ mod tests {
 
     #[test]
     fn an_entry_for_the_binary_beats_one_for_a_variant() {
-        let entries = [("Zen Browser (Beta)", "zen-beta --name zen-beta %U"), ("Zen", "zen %U")];
+        let entries = [
+            ("Zen Browser (Beta)", "zen-beta --name zen-beta %U"),
+            ("Zen", "zen %U"),
+        ];
 
         assert_eq!(label(&viewer("zen", "zen"), &entries), "Zen");
-        assert_eq!(label(&viewer("zen", "zen"), &entries[..1]), "Zen Browser (Beta)");
+        assert_eq!(
+            label(&viewer("zen", "zen"), &entries[..1]),
+            "Zen Browser (Beta)"
+        );
     }
 
     #[test]

@@ -25,7 +25,9 @@ pub fn parse(text: &str) -> Option<i64> {
     let number = |range: std::ops::Range<usize>| -> Option<i64> {
         let part = date.get(range)?;
 
-        part.bytes().all(|byte| byte.is_ascii_digit()).then(|| part.parse().ok())?
+        part.bytes()
+            .all(|byte| byte.is_ascii_digit())
+            .then(|| part.parse().ok())?
     };
 
     let (year, month, day) = (number(0..4)?, number(5..7)?, number(8..10)?);
@@ -62,13 +64,22 @@ pub fn label(day: i64, today: i64) -> String {
         _ => {
             let (_, month, date) = civil_date(day);
 
-            format!("{date} {}", MONTHS.get((month - 1) as usize).copied().unwrap_or_default())
+            format!(
+                "{date} {}",
+                MONTHS
+                    .get((month - 1) as usize)
+                    .copied()
+                    .unwrap_or_default()
+            )
         }
     }
 }
 
 fn weekday(day: i64) -> &'static str {
-    WEEKDAYS.get(day.rem_euclid(7) as usize).copied().unwrap_or_default()
+    WEEKDAYS
+        .get(day.rem_euclid(7) as usize)
+        .copied()
+        .unwrap_or_default()
 }
 
 /*
@@ -164,9 +175,25 @@ fn name_index(word: &str, names: &[&str]) -> Option<usize> {
 
 fn full_names() -> [&'static str; 19] {
     [
-        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january",
-        "february", "march", "april", "june", "july", "august", "september", "sept", "october",
-        "november", "december",
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+        "january",
+        "february",
+        "march",
+        "april",
+        "june",
+        "july",
+        "august",
+        "september",
+        "sept",
+        "october",
+        "november",
+        "december",
     ]
 }
 
@@ -186,7 +213,10 @@ mod tests {
     #[test]
     fn reads_and_writes_the_date_as_it_is() {
         assert_eq!(parse("2026-11-14T00:00:00.000Z"), day(2026, 11, 14));
-        assert_eq!(format(days_from_civil(2026, 11, 14)), "2026-11-14T00:00:00.000Z");
+        assert_eq!(
+            format(days_from_civil(2026, 11, 14)),
+            "2026-11-14T00:00:00.000Z"
+        );
         assert_eq!(parse(""), None);
         assert_eq!(parse("2026-13-01T00:00:00.000Z"), None);
         assert_eq!(parse("soon"), None);
@@ -211,12 +241,30 @@ mod tests {
     fn takes_a_date_off_the_end() {
         let today = today();
 
-        assert_eq!(split("oat milk sat", today), (String::from("oat milk"), day(2026, 11, 14)));
-        assert_eq!(split("call mum today", today), (String::from("call mum"), Some(today)));
-        assert_eq!(split("call mum Tomorrow", today), (String::from("call mum"), Some(today + 1)));
-        assert_eq!(split("invoice 20 nov", today), (String::from("invoice"), day(2026, 11, 20)));
-        assert_eq!(split("invoice nov 20", today), (String::from("invoice"), day(2026, 11, 20)));
-        assert_eq!(split("tyres 4 january", today), (String::from("tyres"), day(2027, 1, 4)));
+        assert_eq!(
+            split("oat milk sat", today),
+            (String::from("oat milk"), day(2026, 11, 14))
+        );
+        assert_eq!(
+            split("call mum today", today),
+            (String::from("call mum"), Some(today))
+        );
+        assert_eq!(
+            split("call mum Tomorrow", today),
+            (String::from("call mum"), Some(today + 1))
+        );
+        assert_eq!(
+            split("invoice 20 nov", today),
+            (String::from("invoice"), day(2026, 11, 20))
+        );
+        assert_eq!(
+            split("invoice nov 20", today),
+            (String::from("invoice"), day(2026, 11, 20))
+        );
+        assert_eq!(
+            split("tyres 4 january", today),
+            (String::from("tyres"), day(2027, 1, 4))
+        );
     }
 
     #[test]
@@ -234,9 +282,21 @@ mod tests {
         let today = today();
 
         assert_eq!(split("friday", today), (String::from("friday"), None));
-        assert_eq!(split("buy a satchel", today), (String::from("buy a satchel"), None));
-        assert_eq!(split("read chapter 20", today), (String::from("read chapter 20"), None));
-        assert_eq!(split("plan 31 nov", today), (String::from("plan 31 nov"), None));
-        assert_eq!(split("  spaced   out  ", today), (String::from("spaced out"), None));
+        assert_eq!(
+            split("buy a satchel", today),
+            (String::from("buy a satchel"), None)
+        );
+        assert_eq!(
+            split("read chapter 20", today),
+            (String::from("read chapter 20"), None)
+        );
+        assert_eq!(
+            split("plan 31 nov", today),
+            (String::from("plan 31 nov"), None)
+        );
+        assert_eq!(
+            split("  spaced   out  ", today),
+            (String::from("spaced out"), None)
+        );
     }
 }

@@ -2,9 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use amane::{
-    Full, Layer, LayerWindow, Lock, Monitor, Parent, Rectangle, Service, Vertical, Zone,
-};
+use amane::{Full, Layer, LayerWindow, Lock, Monitor, Parent, Rectangle, Service, Vertical, Zone};
 
 use super::background;
 use crate::motion::{self, Presence};

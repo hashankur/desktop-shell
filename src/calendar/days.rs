@@ -203,11 +203,23 @@ mod tests {
     fn writes_an_events_hours_for_its_day() {
         let today = day(2026, 11, 12);
 
-        assert_eq!(hours(&timed("x", today, 13.0, 60), today, OFFSET), "13:00–14:00");
+        assert_eq!(
+            hours(&timed("x", today, 13.0, 60), today, OFFSET),
+            "13:00–14:00"
+        );
         assert_eq!(hours(&all_day("x", today, 1), today, OFFSET), "all day");
-        assert_eq!(hours(&timed("x", today - 1, 23.0, 90), today, OFFSET), "to 00:30");
-        assert_eq!(hours(&timed("x", today, 23.0, 90), today, OFFSET), "from 23:00");
-        assert_eq!(hours(&timed("x", today - 1, 12.0, 48 * 60), today, OFFSET), "all day");
+        assert_eq!(
+            hours(&timed("x", today - 1, 23.0, 90), today, OFFSET),
+            "to 00:30"
+        );
+        assert_eq!(
+            hours(&timed("x", today, 23.0, 90), today, OFFSET),
+            "from 23:00"
+        );
+        assert_eq!(
+            hours(&timed("x", today - 1, 12.0, 48 * 60), today, OFFSET),
+            "all day"
+        );
     }
 
     #[test]

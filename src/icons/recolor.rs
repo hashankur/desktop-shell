@@ -137,11 +137,13 @@ fn with_root_defaults(mut svg: String, hex: &str) -> String {
 
 // the root tag, not an <svg:svg> namespace prefix or a comment mentioning svg
 fn find_root(svg: &str) -> Option<usize> {
-    svg.match_indices("<svg").map(|(index, _)| index).find(|&index| {
-        svg.as_bytes()
-            .get(index + 4)
-            .is_some_and(|byte| byte.is_ascii_whitespace() || *byte == b'>')
-    })
+    svg.match_indices("<svg")
+        .map(|(index, _)| index)
+        .find(|&index| {
+            svg.as_bytes()
+                .get(index + 4)
+                .is_some_and(|byte| byte.is_ascii_whitespace() || *byte == b'>')
+        })
 }
 
 #[cfg(test)]
@@ -192,5 +194,4 @@ mod tests {
 
         assert!(out.contains(r##"<svg fill="#c4c6d0" color="#c4c6d0" height="16px""##));
     }
-
 }

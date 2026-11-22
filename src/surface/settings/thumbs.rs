@@ -187,7 +187,12 @@ fn store(found: HashMap<PathBuf, Picture>) {
 
 fn key(path: &Path) -> Option<String> {
     let meta = fs::metadata(path).ok()?;
-    let modified = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs();
+    let modified = meta
+        .modified()
+        .ok()?
+        .duration_since(UNIX_EPOCH)
+        .ok()?
+        .as_secs();
 
     let mut hasher = DefaultHasher::new();
 
@@ -233,7 +238,16 @@ fn make(folder: &Path, path: &Path) -> Option<Picture> {
     let output = Command::new("nice")
         .args(["-n", "19", "magick"])
         .arg(source)
-        .args(["-format", "%w %h", "-write", "info:-", "-thumbnail", &fit, "-quality", "85"])
+        .args([
+            "-format",
+            "%w %h",
+            "-write",
+            "info:-",
+            "-thumbnail",
+            &fit,
+            "-quality",
+            "85",
+        ])
         .arg(&partial)
         .output()
         .ok()?;
@@ -247,7 +261,10 @@ fn make(folder: &Path, path: &Path) -> Option<Picture> {
     let size = parse_size(&String::from_utf8_lossy(&output.stdout));
 
     if let Some((width, height)) = size {
-        let _ = files::write_atomic(&folder.join(format!("{key}.size")), &format!("{width} {height}"));
+        let _ = files::write_atomic(
+            &folder.join(format!("{key}.size")),
+            &format!("{width} {height}"),
+        );
     }
 
     Some(Picture {
@@ -291,7 +308,10 @@ mod tests {
         bring_forward(&mut queue, Path::new("z"));
         assert_eq!(queue, list(&["c", "a", "b", "d"]));
 
-        assert_eq!(order(list(&["a", "b"]), Some(Path::new("b"))), list(&["b", "a"]));
+        assert_eq!(
+            order(list(&["a", "b"]), Some(Path::new("b"))),
+            list(&["b", "a"])
+        );
         assert_eq!(order(list(&["a", "b"]), None), list(&["a", "b"]));
     }
 

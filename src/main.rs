@@ -27,13 +27,13 @@ use amane::{App, Apps, Service};
 
 use cast::Cast;
 use compositor::Desktop;
+use history::History;
 use icons::Icons;
 use lock::Logind;
 use lowbattery::LowBattery;
 use stats::Sensors;
-use theme::Scheme;
 use tasks::Tasks;
-use history::History;
+use theme::Scheme;
 use toast::Toast;
 use wallpaper::Wallpaper;
 

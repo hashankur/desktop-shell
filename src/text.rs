@@ -63,7 +63,10 @@ mod tests {
 
     #[test]
     fn drops_markup_from_a_body() {
-        assert_eq!(plain("<b>Ferris</b> said &quot;hi&quot;"), "Ferris said \"hi\"");
+        assert_eq!(
+            plain("<b>Ferris</b> said &quot;hi&quot;"),
+            "Ferris said \"hi\""
+        );
         assert_eq!(plain("a<br/>b"), "a\nb");
         assert_eq!(plain("<a href=\"x\">link</a> &amp; more"), "link & more");
         assert_eq!(plain("1 < 2"), "1 < 2");

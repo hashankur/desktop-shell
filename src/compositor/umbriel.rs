@@ -41,7 +41,8 @@ pub fn follow() -> bool {
             let app_id = fields.next().unwrap_or_default();
             let title = fields.next().unwrap_or_default();
 
-            let focused = (!app_id.is_empty() || !title.is_empty()).then_some(Focused { app_id, title });
+            let focused =
+                (!app_id.is_empty() || !title.is_empty()).then_some(Focused { app_id, title });
 
             // a title change on an unfocused window is an event too, and changes nothing shown
             if Desktop::read().focused != focused {

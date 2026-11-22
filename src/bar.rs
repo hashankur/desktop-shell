@@ -3,8 +3,8 @@ mod cast;
 mod clock;
 mod event;
 mod media;
-mod notifications;
 mod net;
+mod notifications;
 mod parts;
 mod system;
 mod window;
@@ -93,7 +93,10 @@ pub fn strip(monitor: &str, theme: &Theme) -> Column {
         })
         .child(row);
 
-    Column::new(children![workspaces::view(&spaces, theme, monitor), content])
+    Column::new(children![
+        workspaces::view(&spaces, theme, monitor),
+        content
+    ])
 }
 
 // the stats rings, then the focused window in what's left

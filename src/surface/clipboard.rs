@@ -171,7 +171,13 @@ pub fn view(theme: &Theme, monitor: &Monitor) -> Rectangle {
         hints,
         pick: copy,
         long_query: false,
-        beside: preview::beside(theme, clip.as_ref(), preview.as_ref(), revealed, monitor.width as f32),
+        beside: preview::beside(
+            theme,
+            clip.as_ref(),
+            preview.as_ref(),
+            revealed,
+            monitor.width as f32,
+        ),
     };
 
     list::view(theme, monitor, spec)

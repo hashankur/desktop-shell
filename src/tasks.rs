@@ -63,9 +63,17 @@ pub struct Tasks {
 impl Service for Tasks {
     fn new() -> Self {
         let ready = allowed();
-        let (lists, tasks) = if ready { store::load() } else { Default::default() };
+        let (lists, tasks) = if ready {
+            store::load()
+        } else {
+            Default::default()
+        };
 
-        Self { lists, tasks, ready }
+        Self {
+            lists,
+            tasks,
+            ready,
+        }
     }
 
     /*
@@ -95,7 +103,9 @@ impl Service for Tasks {
             let waiting = lock.lock().unwrap_or_else(PoisonError::into_inner);
 
             let (mut waiting, timeout) = signal
-                .wait_timeout_while(waiting, REFRESH, |asked| !asked.fetch && asked.changes.is_empty())
+                .wait_timeout_while(waiting, REFRESH, |asked| {
+                    !asked.fetch && asked.changes.is_empty()
+                })
                 .unwrap_or_else(PoisonError::into_inner);
 
             asked = std::mem::take(&mut *waiting);
@@ -137,12 +147,22 @@ impl Tasks {
 
 // signed in, with tasks among what google granted
 fn allowed() -> bool {
-    Credentials::load().is_some_and(|credentials| credentials.signed_in() && credentials.granted(google::TASKS))
+    Credentials::load()
+        .is_some_and(|credentials| credentials.signed_in() && credentials.granted(google::TASKS))
 }
 
 enum Change {
-    Done { list: String, id: String, done: bool },
-    Add { local: String, list: String, title: String, due: Option<i64> },
+    Done {
+        list: String,
+        id: String,
+        done: bool,
+    },
+    Add {
+        local: String,
+        list: String,
+        title: String,
+        due: Option<i64>,
+    },
 }
 
 // what the fetching thread is asked to do when it wakes
@@ -256,7 +276,12 @@ fn apply(change: Change) -> bool {
     let result = match change {
         Change::Done { list, id, done } => api::set_done(&list, &id, done, now()),
 
-        Change::Add { local, list, title, due } => api::add(&list, &title, due, now()).map(|id| {
+        Change::Add {
+            local,
+            list,
+            title,
+            due,
+        } => api::add(&list, &title, due, now()).map(|id| {
             let mut tasks = Tasks::write();
 
             if let Some(task) = tasks.tasks.iter_mut().find(|task| task.id == local) {
@@ -313,7 +338,11 @@ fn fetch() {
     drop(current);
 
     if changed {
-        *Tasks::write() = Tasks { lists, tasks, ready: true };
+        *Tasks::write() = Tasks {
+            lists,
+            tasks,
+            ready: true,
+        };
     }
 }
 

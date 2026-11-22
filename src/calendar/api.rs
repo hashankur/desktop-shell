@@ -1,8 +1,7 @@
-
 use super::Event;
+use super::time;
 use crate::google::encode::{form, percent, unescape};
 use crate::google::{access_token, get, jq};
-use super::time;
 
 const API: &str = "https://www.googleapis.com/calendar/v3";
 
@@ -30,9 +29,12 @@ pub fn events(from: i64, to: i64, now: i64, offset: i64) -> Result<Vec<Event>, &
     let token = access_token(now)
         .ok_or("couldn't renew the access token; if it keeps failing, sign in again")?;
 
-    let list = get(&format!("{API}/users/me/calendarList?minAccessRole=reader"), &token)
-        .and_then(|list| jq(CALENDARS, &list))
-        .ok_or("couldn't fetch the list of calendars")?;
+    let list = get(
+        &format!("{API}/users/me/calendarList?minAccessRole=reader"),
+        &token,
+    )
+    .and_then(|list| jq(CALENDARS, &list))
+    .ok_or("couldn't fetch the list of calendars")?;
 
     let window = form(&[
         ("singleEvents", "true"),
@@ -45,9 +47,12 @@ pub fn events(from: i64, to: i64, now: i64, offset: i64) -> Result<Vec<Event>, &
     let mut events: Vec<Event> = Vec::new();
 
     for id in list.lines().filter(|id| !id.is_empty()) {
-        let lines = get(&format!("{API}/calendars/{}/events?{window}", percent(id)), &token)
-            .and_then(|body| jq(EVENTS, &body))
-            .ok_or("couldn't fetch a calendar's events")?;
+        let lines = get(
+            &format!("{API}/calendars/{}/events?{window}", percent(id)),
+            &token,
+        )
+        .and_then(|body| jq(EVENTS, &body))
+        .ok_or("couldn't fetch a calendar's events")?;
 
         for line in lines.lines() {
             let Some(event) = parse_line(line, offset) else {
@@ -55,7 +60,10 @@ pub fn events(from: i64, to: i64, now: i64, offset: i64) -> Result<Vec<Event>, &
             };
 
             // an invite shows up on every calendar it was sent to
-            if !events.iter().any(|seen| seen.uid == event.uid && seen.start == event.start) {
+            if !events
+                .iter()
+                .any(|seen| seen.uid == event.uid && seen.start == event.start)
+            {
                 events.push(event);
             }
         }
@@ -110,7 +118,10 @@ mod tests {
     fn picks_the_shown_calendars() {
         let ids = jq(CALENDARS, LIST).unwrap();
 
-        assert_eq!(ids.lines().collect::<Vec<_>>(), ["me@gmail.com", "en.lk#holiday@group.v.calendar.google.com"]);
+        assert_eq!(
+            ids.lines().collect::<Vec<_>>(),
+            ["me@gmail.com", "en.lk#holiday@group.v.calendar.google.com"]
+        );
     }
 
     #[test]
@@ -118,7 +129,10 @@ mod tests {
         let offset = 19_800;
         let lines = jq(EVENTS, EVENT_LIST).unwrap();
 
-        let events: Vec<Event> = lines.lines().filter_map(|line| parse_line(line, offset)).collect();
+        let events: Vec<Event> = lines
+            .lines()
+            .filter_map(|line| parse_line(line, offset))
+            .collect();
         let titles: Vec<&str> = events.iter().map(|e| e.title.as_str()).collect();
 
         assert_eq!(titles, ["Standup", "Poya Day", "(untitled)"]);

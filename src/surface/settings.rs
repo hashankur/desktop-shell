@@ -26,7 +26,12 @@ pub enum Page {
 }
 
 impl Page {
-    pub const ALL: [Page; 4] = [Page::Quick, Page::Network, Page::Bluetooth, Page::Appearance];
+    pub const ALL: [Page; 4] = [
+        Page::Quick,
+        Page::Network,
+        Page::Bluetooth,
+        Page::Appearance,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -44,7 +49,11 @@ impl Page {
     // the next page along, wrapping at either end
     fn step(self, forward: bool) -> Page {
         let count = Self::ALL.len();
-        let index = if forward { self.index() + 1 } else { self.index() + count - 1 };
+        let index = if forward {
+            self.index() + 1
+        } else {
+            self.index() + count - 1
+        };
 
         Self::ALL[index % count]
     }

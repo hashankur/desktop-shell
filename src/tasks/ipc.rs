@@ -31,13 +31,19 @@ pub fn ipc(arguments: &[String]) -> String {
     }
 
     let tasks = Tasks::read();
-    let mut status = format!("{} open tasks in {} lists", tasks.tasks.len(), tasks.lists.len());
+    let mut status = format!(
+        "{} open tasks in {} lists",
+        tasks.tasks.len(),
+        tasks.lists.len()
+    );
     drop(tasks);
 
     if let Some((at, problem)) = *PROBLEM.lock().unwrap_or_else(PoisonError::into_inner) {
         let minutes = (now() - at).max(0) / 60;
 
-        status.push_str(&format!("\nlast fetch or change failed {minutes} min ago: {problem}"));
+        status.push_str(&format!(
+            "\nlast fetch or change failed {minutes} min ago: {problem}"
+        ));
     }
 
     status

@@ -97,10 +97,14 @@ fn is_not_secret(text: &str) -> bool {
     let email = text.split_once('@').is_some_and(|(name, domain)| {
         !name.is_empty()
             && domain.contains('.')
-            && domain.chars().all(|letter| letter.is_ascii_alphanumeric() || letter == '.' || letter == '-')
+            && domain
+                .chars()
+                .all(|letter| letter.is_ascii_alphanumeric() || letter == '.' || letter == '-')
     });
 
-    let hex = text.chars().all(|letter| letter.is_ascii_hexdigit() || letter == '-');
+    let hex = text
+        .chars()
+        .all(|letter| letter.is_ascii_hexdigit() || letter == '-');
 
     address || email || hex
 }
@@ -127,13 +131,19 @@ mod tests {
             of("https://www.docs.rs/zbus/latest/zbus/struct.Connection.html"),
             Kind::Link(String::from("docs.rs"))
         );
-        assert_eq!(of("http://localhost:8000?x=1"), Kind::Link(String::from("localhost:8000")));
+        assert_eq!(
+            of("http://localhost:8000?x=1"),
+            Kind::Link(String::from("localhost:8000"))
+        );
         assert_eq!(of("see https://example.com"), Kind::Text);
     }
 
     #[test]
     fn paths_are_places_not_commands() {
-        assert_eq!(of("~/Pictures/Screenshots/Screenshot from 2026-11-17 21-04-11.png"), Kind::Path);
+        assert_eq!(
+            of("~/Pictures/Screenshots/Screenshot from 2026-11-17 21-04-11.png"),
+            Kind::Path
+        );
         assert_eq!(of("/tmp/ot-seed/trigger.py"), Kind::Path);
         assert_eq!(of("/usr/bin/foo --all"), Kind::Text);
         assert_eq!(of("/"), Kind::Text);

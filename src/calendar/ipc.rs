@@ -15,7 +15,9 @@ pub fn ipc(arguments: &[String]) -> String {
     match arguments.first().map(String::as_str) {
         Some("login") => {
             let Some(path) = arguments.get(1) else {
-                return String::from("usage: calendar login <path to the client json from google cloud>");
+                return String::from(
+                    "usage: calendar login <path to the client json from google cloud>",
+                );
             };
 
             // the shell runs elsewhere, so a path from the caller's shell has to stand on its own
@@ -53,7 +55,10 @@ pub fn ipc(arguments: &[String]) -> String {
                 return String::from("signed out; sign in with `calendar login <client.json>`");
             }
 
-            let mut status = format!("signed in, {} events this month and week", calendar.events.len());
+            let mut status = format!(
+                "signed in, {} events this month and week",
+                calendar.events.len()
+            );
             drop(calendar);
 
             if let Some((at, problem)) = *PROBLEM.lock().unwrap_or_else(PoisonError::into_inner) {

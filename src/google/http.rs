@@ -69,14 +69,21 @@ pub struct TokenReply {
 }
 
 pub fn token_reply(reply: &str) -> Option<TokenReply> {
-    let fields = jq(r#".access_token // "", .expires_in // 0, .scope // """#, reply)?;
+    let fields = jq(
+        r#".access_token // "", .expires_in // 0, .scope // """#,
+        reply,
+    )?;
     let mut lines = fields.lines();
 
     let token = lines.next()?.to_string();
     let lasts = lines.next()?.parse().ok()?;
     let scope = lines.next().unwrap_or_default().to_string();
 
-    (!token.is_empty()).then_some(TokenReply { token, lasts, scope })
+    (!token.is_empty()).then_some(TokenReply {
+        token,
+        lasts,
+        scope,
+    })
 }
 
 // a get with the token as a header read from stdin, so it never shows in ps
@@ -96,14 +103,29 @@ pub fn get(url: &str, token: &str) -> Option<String> {
 pub fn send(method: &str, url: &str, token: &str, body: &str) -> Option<String> {
     run(
         "curl",
-        &curl_args(&["--request", method, "--header", "@-", "--data-binary", body, url]),
+        &curl_args(&[
+            "--request",
+            method,
+            "--header",
+            "@-",
+            "--data-binary",
+            body,
+            url,
+        ]),
         &format!("Authorization: Bearer {token}\nContent-Type: application/json\n"),
     )
 }
 
-
 fn curl_args<'a>(rest: &[&'a str]) -> Vec<&'a str> {
-    let mut args = vec!["--fail", "--silent", "--show-error", "--connect-timeout", "5", "--max-time", "20"];
+    let mut args = vec![
+        "--fail",
+        "--silent",
+        "--show-error",
+        "--connect-timeout",
+        "5",
+        "--max-time",
+        "20",
+    ];
 
     args.extend_from_slice(rest);
 
@@ -157,11 +179,19 @@ mod tests {
 
         let read = token_reply(reply).unwrap();
 
-        assert_eq!((read.token.as_str(), read.lasts, read.scope.as_str()), ("ya29.x", 3599, ""));
+        assert_eq!(
+            (read.token.as_str(), read.lasts, read.scope.as_str()),
+            ("ya29.x", 3599, "")
+        );
         assert_eq!(token_reply(r#"{"error": "invalid_grant"}"#), None);
 
         let scoped = r#"{"access_token": "a", "expires_in": 1, "scope": "https://www.googleapis.com/auth/tasks https://www.googleapis.com/auth/calendar.readonly"}"#;
 
-        assert!(token_reply(scoped).unwrap().scope.ends_with("calendar.readonly"));
+        assert!(
+            token_reply(scoped)
+                .unwrap()
+                .scope
+                .ends_with("calendar.readonly")
+        );
     }
 }

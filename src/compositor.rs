@@ -189,10 +189,7 @@ pub fn switch_to(space: &Space) {
 
         Some(Backend::Niri) => {
             // amane's niri backend focuses by id, which only it knows, so go through the index
-            amane::spawn(&format!(
-                "niri msg action focus-workspace {}",
-                space.index
-            ));
+            amane::spawn(&format!("niri msg action focus-workspace {}", space.index));
         }
 
         None => {}

@@ -1,6 +1,6 @@
 pub mod agenda;
-pub mod days;
 mod api;
+pub mod days;
 mod ipc;
 mod months;
 mod store;
@@ -58,7 +58,11 @@ impl Service for Calendar {
         let signed_in = Credentials::load().is_some_and(|credentials| credentials.signed_in());
 
         Self {
-            events: if signed_in { store::load_events() } else { Vec::new() },
+            events: if signed_in {
+                store::load_events()
+            } else {
+                Vec::new()
+            },
             signed_in,
             months: HashMap::new(),
         }
@@ -92,7 +96,9 @@ impl Service for Calendar {
             let waiting = lock.lock().unwrap_or_else(PoisonError::into_inner);
 
             let (mut waiting, timeout) = signal
-                .wait_timeout_while(waiting, REFRESH, |asked| !asked.main && asked.month.is_none())
+                .wait_timeout_while(waiting, REFRESH, |asked| {
+                    !asked.main && asked.month.is_none()
+                })
                 .unwrap_or_else(PoisonError::into_inner);
 
             asked = std::mem::take(&mut *waiting);
@@ -111,7 +117,9 @@ impl Calendar {
 
     // the events to show for a month: a browsed month's own, or the main ones for this month
     pub fn month(&self, year: i64, month: i64) -> &[Event] {
-        self.months.get(&(year, month)).map_or(&self.events, Vec::as_slice)
+        self.months
+            .get(&(year, month))
+            .map_or(&self.events, Vec::as_slice)
     }
 
     pub fn signed_in(&self) -> bool {

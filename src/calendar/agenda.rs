@@ -41,13 +41,21 @@ pub fn next(events: &[Event], now: i64, offset: i64) -> Option<&Event> {
 
     for event in events {
         if event.start <= now && event.end > now {
-            let slot = if event.all_day { &mut ongoing_all_day } else { &mut ongoing_timed };
+            let slot = if event.all_day {
+                &mut ongoing_all_day
+            } else {
+                &mut ongoing_timed
+            };
 
             if earliest(*slot, event) {
                 *slot = Some(event);
             }
         } else if event.start > now && event.start < horizon {
-            let slot = if event.start < tomorrow { &mut later_today } else { &mut this_week };
+            let slot = if event.start < tomorrow {
+                &mut later_today
+            } else {
+                &mut this_week
+            };
 
             if earliest(*slot, event) {
                 *slot = Some(event);
@@ -55,7 +63,10 @@ pub fn next(events: &[Event], now: i64, offset: i64) -> Option<&Event> {
         }
     }
 
-    ongoing_timed.or(later_today).or(ongoing_all_day).or(this_week)
+    ongoing_timed
+        .or(later_today)
+        .or(ongoing_all_day)
+        .or(this_week)
 }
 
 // the other events today that aren't over yet, beside the one the bar shows
@@ -182,21 +193,30 @@ mod tests {
     fn a_meeting_today_beats_a_holiday_going_on() {
         let events = [all_day("holiday", 0), timed("standup", 10.25, 15)];
 
-        assert_eq!(next(&events, NOW, OFFSET).map(|e| e.title.as_str()), Some("standup"));
+        assert_eq!(
+            next(&events, NOW, OFFSET).map(|e| e.title.as_str()),
+            Some("standup")
+        );
     }
 
     #[test]
     fn something_on_now_comes_first() {
         let events = [timed("standup", 10.25, 15), timed("review", 9.5, 60)];
 
-        assert_eq!(next(&events, NOW, OFFSET).map(|e| e.title.as_str()), Some("review"));
+        assert_eq!(
+            next(&events, NOW, OFFSET).map(|e| e.title.as_str()),
+            Some("review")
+        );
     }
 
     #[test]
     fn a_holiday_beats_tomorrow() {
         let events = [all_day("holiday", 0), timed("dentist", 24.0 + 9.0, 30)];
 
-        assert_eq!(next(&events, NOW, OFFSET).map(|e| e.title.as_str()), Some("holiday"));
+        assert_eq!(
+            next(&events, NOW, OFFSET).map(|e| e.title.as_str()),
+            Some("holiday")
+        );
     }
 
     #[test]
@@ -227,9 +247,17 @@ mod tests {
 
     #[test]
     fn lists_today_with_all_day_first() {
-        let events = [timed("gym", 18.0, 60), all_day("holiday", 0), timed("standup", 10.25, 15), all_day("tomorrow", 1)];
+        let events = [
+            timed("gym", 18.0, 60),
+            all_day("holiday", 0),
+            timed("standup", 10.25, 15),
+            all_day("tomorrow", 1),
+        ];
 
-        let titles: Vec<&str> = today(&events, NOW, OFFSET).iter().map(|e| e.title.as_str()).collect();
+        let titles: Vec<&str> = today(&events, NOW, OFFSET)
+            .iter()
+            .map(|e| e.title.as_str())
+            .collect();
 
         assert_eq!(titles, ["holiday", "standup", "gym"]);
     }
