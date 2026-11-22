@@ -1,11 +1,12 @@
 mod actions;
+mod browse;
+mod folder;
 mod preview;
 mod rows;
 mod thumbs;
 mod view;
 
 use std::collections::HashMap;
-use std::fs;
 use std::path::PathBuf;
 use std::sync::{Mutex, PoisonError};
 
@@ -51,16 +52,18 @@ impl Page {
 
 /*
  * the open page and its selected row, and what settings looks up when it
- * opens: the power profile and the wallpapers folder. it opens on the
- * quick page every time, like the other surfaces start over
+ * opens: the power profile. the wallpapers are read when the appearance
+ * page opens. it opens on the quick page every time, like the other
+ * surfaces start over
  */
 #[derive(Default)]
 pub struct Settings {
     page: Page,
     selected: usize,
     profile: Option<String>,
-    wallpapers: Vec<PathBuf>,
-    // the small copy and size of each wallpaper, filled in as they are found
+    // the wallpaper folder being browsed, read when the appearance page opens or a folder is entered
+    folder: folder::Folder,
+    // the small copy and size of each wallpaper seen, filled in as they are made
     pictures: HashMap<PathBuf, thumbs::Picture>,
 }
 
@@ -74,19 +77,14 @@ impl Service for Settings {
 }
 
 pub fn reset() {
-    let wallpapers = wallpapers();
-
     {
         let mut settings = Settings::write();
 
         settings.page = Page::Quick;
         settings.selected = 0;
-        settings.wallpapers = wallpapers.clone();
     }
 
     actions::read_profile();
-
-    thumbs::look_up(wallpapers, Wallpaper::read().path().map(PathBuf::from));
 }
 
 // a bluetooth scan only runs while it can be watched
@@ -112,8 +110,10 @@ fn open_page(page: Page) {
         // the list of networks is only as fresh as the last scan
         Page::Network => Network::scan(),
 
-        // the wallpapers open on the one in use, scrolled to it
+        // the wallpapers open in the folder of the one in use, scrolled to it
         Page::Appearance => {
+            browse::open();
+
             let current = Wallpaper::read().path().map(PathBuf::from);
 
             let index = rows::rows(page).iter().position(|row| {
@@ -139,6 +139,21 @@ pub fn show_page(name: &str) {
 fn select(index: usize) {
     if Settings::read().selected != index {
         Settings::write().selected = index;
+    }
+
+    prefer(index);
+}
+
+// a wallpaper row picked has its small copy made next, not after the rest of its folder
+fn prefer(index: usize) {
+    if Settings::read().page != Page::Appearance {
+        return;
+    }
+
+    let rows = rows::rows(Page::Appearance);
+
+    if let Some(rows::Action::Wallpaper(path)) = rows.get(index).map(|row| &row.action) {
+        thumbs::prefer(path);
     }
 }
 
@@ -218,6 +233,13 @@ pub fn key(key: Key) {
             }
         }
 
+        // up a folder, on the wallpapers
+        Key::Backspace => {
+            if page == Page::Appearance {
+                browse::up();
+            }
+        }
+
         Key::Character('-' | '_') => {
             if let Some(row) = rows.get(selected) {
                 actions::adjust(&row.action, false);
@@ -234,34 +256,6 @@ pub fn key(key: Key) {
     }
 }
 
-// pictures directly in ~/Pictures/Wallpapers, by name
-fn wallpapers() -> Vec<PathBuf> {
-    let Some(home) = std::env::var_os("HOME") else {
-        return Vec::new();
-    };
-
-    let Ok(entries) = fs::read_dir(PathBuf::from(home).join("Pictures/Wallpapers")) else {
-        return Vec::new();
-    };
-
-    let mut pictures: Vec<PathBuf> = entries
-        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-        .filter(|path| path.is_file() && is_picture(path))
-        .collect();
-
-    pictures.sort();
-
-    pictures
-}
-
-fn is_picture(path: &std::path::Path) -> bool {
-    path.extension()
-        .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| {
-            matches!(extension.to_ascii_lowercase().as_str(), "jpg" | "jpeg" | "png" | "webp")
-        })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -271,13 +265,5 @@ mod tests {
         assert_eq!(Page::Quick.step(true).name(), "network");
         assert_eq!(Page::Appearance.step(true).name(), "quick");
         assert_eq!(Page::Quick.step(false).name(), "appearance");
-    }
-
-    #[test]
-    fn knows_pictures() {
-        assert!(is_picture(std::path::Path::new("/a/b.JPG")));
-        assert!(is_picture(std::path::Path::new("/a/b.webp")));
-        assert!(!is_picture(std::path::Path::new("/a/b.txt")));
-        assert!(!is_picture(std::path::Path::new("/a/b")));
     }
 }

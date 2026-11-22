@@ -4,7 +4,7 @@ use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::UNIX_EPOCH;
 
@@ -30,63 +30,144 @@ impl Picture {
     }
 }
 
-// one look-up at a time; opening settings again while it runs leaves it to finish
-static RUNNING: AtomicBool = AtomicBool::new(false);
+/*
+ * what is left to make, and whether a thread is making it. there is one
+ * request at a time: asking for another folder drops what was left of the
+ * last, so a long folder you have walked out of stops costing anything
+ */
+struct Work {
+    // a folder's pictures, not yet looked at on disk
+    request: Option<Request>,
+    // the ones with no small copy yet, next one first
+    queue: Vec<PathBuf>,
+    running: bool,
+}
 
-// lets the next look-up run however this one ends
-struct Running;
+struct Request {
+    pictures: Vec<PathBuf>,
+    first: Option<PathBuf>,
+}
 
-impl Drop for Running {
+static WORK: Mutex<Work> = Mutex::new(Work {
+    request: None,
+    queue: Vec::new(),
+    running: false,
+});
+
+fn work() -> MutexGuard<'static, Work> {
+    WORK.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+// lets the next request start a thread however this one ends
+struct Done;
+
+impl Drop for Done {
     fn drop(&mut self) {
-        RUNNING.store(false, Ordering::Release);
+        work().running = false;
     }
 }
 
 /*
- * finds or makes the small copy and the size of every wallpaper, off the ui
- * thread. the wallpapers are full size, some 5k wide, far too big to decode
- * each time the selection moves, so a copy is kept in yohaku's cache, named
- * after the file's path, size and age so a changed file gets a new one. the
- * ones already cached go to the page at once, the rest one by one, the
- * wallpaper in use first
+ * finds or makes the small copy and the size of a folder's wallpapers, off
+ * the ui thread. the wallpapers are full size, some 8k wide, far too big to
+ * decode each time the selection moves, so a copy is kept in yohaku's cache,
+ * named after the file's path, size and age so a changed file gets a new
+ * one. the ones already cached go to the page at once, the rest one by one
+ * at low priority, the wallpaper in use first. only the folder being looked
+ * at is made, so a big collection costs nothing until it is opened
  */
-pub fn look_up(wallpapers: Vec<PathBuf>, first: Option<PathBuf>) {
-    if RUNNING.swap(true, Ordering::AcqRel) {
+pub fn look_up(pictures: Vec<PathBuf>, first: Option<PathBuf>) {
+    let mut work = work();
+
+    work.request = Some(Request { pictures, first });
+    work.queue.clear();
+
+    // the thread already running picks the new request up
+    if work.running {
         return;
     }
 
-    thread::spawn(move || {
-        let _running = Running;
+    work.running = true;
+    drop(work);
 
-        let folder = theme::cache_folder().join("thumbs");
+    thread::spawn(run);
+}
 
-        let mut cached = HashMap::new();
-        let mut missing = Vec::new();
+// the selected picture's copy is wanted next, not after the rest of the folder's
+pub fn prefer(path: &Path) {
+    bring_forward(&mut work().queue, path);
+}
 
-        for path in wallpapers {
-            match find(&folder, &path) {
-                Some(picture) => {
-                    cached.insert(path, picture);
+fn run() {
+    let _done = Done;
+
+    let folder = theme::cache_folder().join("thumbs");
+
+    loop {
+        let request = work().request.take();
+
+        if let Some(request) = request {
+            let mut cached = HashMap::new();
+            let mut missing = Vec::new();
+
+            for path in request.pictures {
+                match find(&folder, &path) {
+                    Some(picture) => {
+                        cached.insert(path, picture);
+                    }
+                    None => missing.push(path),
                 }
-                None => missing.push(path),
+            }
+
+            if !cached.is_empty() {
+                store(cached);
+            }
+
+            let mut work = work();
+
+            // another folder was asked for while this one was looked at, so this one is dropped
+            if work.request.is_none() {
+                work.queue = order(missing, request.first.as_deref());
             }
         }
 
-        if !cached.is_empty() {
-            store(cached);
-        }
+        let next = {
+            let mut work = work();
 
-        if let Some(index) = first.and_then(|first| missing.iter().position(|path| *path == first)) {
-            let path = missing.remove(index);
-            missing.insert(0, path);
-        }
+            if work.queue.is_empty() {
+                if work.request.is_none() {
+                    work.running = false;
 
-        for path in missing {
-            if let Some(picture) = make(&folder, &path) {
-                store(HashMap::from([(path, picture)]));
+                    return;
+                }
+
+                continue;
             }
+
+            work.queue.remove(0)
+        };
+
+        if let Some(picture) = make(&folder, &next) {
+            store(HashMap::from([(next, picture)]));
         }
-    });
+    }
+}
+
+// the one in use first, then the rest as they were
+fn order(mut missing: Vec<PathBuf>, first: Option<&Path>) -> Vec<PathBuf> {
+    if let Some(first) = first {
+        bring_forward(&mut missing, first);
+    }
+
+    missing
+}
+
+fn bring_forward(queue: &mut Vec<PathBuf>, path: &Path) {
+    if let Some(index) = queue.iter().position(|queued| queued == path) {
+        let queued = queue.remove(index);
+
+        queue.insert(0, queued);
+    }
 }
 
 // writes only what is new, since a write redraws the surface
@@ -149,7 +230,8 @@ fn make(folder: &Path, path: &Path) -> Option<Picture> {
 
     let fit = format!("{}x{}^", settings::THUMB_WIDTH, settings::THUMB_HEIGHT);
 
-    let output = Command::new("magick")
+    let output = Command::new("nice")
+        .args(["-n", "19", "magick"])
         .arg(source)
         .args(["-format", "%w %h", "-write", "info:-", "-thumbnail", &fit, "-quality", "85"])
         .arg(&partial)
@@ -194,6 +276,23 @@ mod tests {
         assert_eq!(parse_size(""), None);
         assert_eq!(parse_size("wide tall"), None);
         assert_eq!(parse_size("1920"), None);
+    }
+
+    #[test]
+    fn the_wanted_picture_moves_to_the_front_and_the_rest_keep_their_order() {
+        let list = |names: &[&str]| names.iter().map(PathBuf::from).collect::<Vec<_>>();
+
+        let mut queue = list(&["a", "b", "c", "d"]);
+
+        bring_forward(&mut queue, Path::new("c"));
+        assert_eq!(queue, list(&["c", "a", "b", "d"]));
+
+        // one that is not queued changes nothing
+        bring_forward(&mut queue, Path::new("z"));
+        assert_eq!(queue, list(&["c", "a", "b", "d"]));
+
+        assert_eq!(order(list(&["a", "b"]), Some(Path::new("b"))), list(&["b", "a"]));
+        assert_eq!(order(list(&["a", "b"]), None), list(&["a", "b"]));
     }
 
     #[test]

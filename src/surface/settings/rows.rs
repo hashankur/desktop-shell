@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use amane::{Audio, Bluetooth, Brightness, Network, Service};
 
-use super::{Page, Settings};
+use super::{Page, Settings, folder};
 use crate::toast::Quiet;
 use crate::wallpaper::Wallpaper;
 
@@ -27,6 +27,9 @@ pub enum Action {
     Device { path: String, connected: bool, paired: bool },
     Scan,
     Wallpaper(PathBuf),
+    // a folder of wallpapers: enter opens it, and the way back out of one
+    Folder(PathBuf),
+    Up,
     // a line that only says something
     Nothing,
 }
@@ -192,34 +195,64 @@ fn bluetooth() -> Vec<Row> {
     rows
 }
 
-// the wallpapers folder by full name, each with its size once known and the one in use marked; choosing one recolors the shell after it
+/*
+ * the wallpapers folder being browsed: a way back up when it is inside one,
+ * then its subfolders with how many pictures each holds, then its pictures
+ * by full name, each with its size once known and the one in use marked;
+ * choosing one recolors the shell after it
+ */
 fn appearance() -> Vec<Row> {
     let current = Wallpaper::read().path().map(Path::to_path_buf);
 
     let settings = Settings::read();
+    let here = &settings.folder;
 
-    if settings.wallpapers.is_empty() {
-        return vec![row("no wallpapers", "~/Pictures/Wallpapers", Action::Nothing)];
+    let root = folder::root().unwrap_or_default();
+
+    let mut rows = Vec::new();
+
+    if folder::parent(&root, &here.path).is_some() {
+        rows.push(row(folder::label(&root, &here.path), "back", Action::Up));
     }
 
-    settings
-        .wallpapers
-        .iter()
-        .map(|path| {
-            let name = path
-                .file_stem()
-                .map(|stem| stem.to_string_lossy().into_owned())
-                .unwrap_or_default();
+    for sub in &here.folders {
+        let name = sub
+            .path
+            .file_name()
+            .map(|name| format!("{}/", name.to_string_lossy()))
+            .unwrap_or_default();
 
-            let resolution = settings.pictures.get(path).and_then(|picture| picture.resolution());
+        let holds_current = current.as_deref().is_some_and(|current| current.starts_with(&sub.path));
 
-            let value = match (current.as_deref() == Some(path.as_path()), resolution) {
-                (true, Some(resolution)) => format!("current · {resolution}"),
-                (true, None) => String::from("current"),
-                (false, resolution) => resolution.unwrap_or_default(),
-            };
+        let value = if holds_current {
+            format!("{} · current", sub.count)
+        } else {
+            sub.count.to_string()
+        };
 
-            row(name, value, Action::Wallpaper(path.clone()))
-        })
-        .collect()
+        rows.push(row(name, value, Action::Folder(sub.path.clone())));
+    }
+
+    for path in &here.pictures {
+        let name = path
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .unwrap_or_default();
+
+        let resolution = settings.pictures.get(path).and_then(|picture| picture.resolution());
+
+        let value = match (current.as_deref() == Some(path.as_path()), resolution) {
+            (true, Some(resolution)) => format!("current · {resolution}"),
+            (true, None) => String::from("current"),
+            (false, resolution) => resolution.unwrap_or_default(),
+        };
+
+        rows.push(row(name, value, Action::Wallpaper(path.clone())));
+    }
+
+    if here.folders.is_empty() && here.pictures.is_empty() {
+        rows.push(row("no wallpapers", "~/Pictures/Wallpapers", Action::Nothing));
+    }
+
+    rows
 }

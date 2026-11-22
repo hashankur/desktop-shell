@@ -3,7 +3,7 @@ use std::thread;
 
 use amane::{Audio, Bluetooth, Brightness, Network, Service};
 
-use super::Settings;
+use super::{Settings, browse};
 use super::rows::Action;
 use crate::theme::settings::STEP;
 use crate::toast::Quiet;
@@ -65,6 +65,10 @@ pub fn run(action: &Action) {
         Action::Wallpaper(path) => {
             wallpaper::set(path);
         }
+
+        Action::Folder(path) => browse::enter(path.clone()),
+
+        Action::Up => browse::up(),
 
         Action::Nothing => {}
     }

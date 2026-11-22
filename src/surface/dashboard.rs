@@ -53,11 +53,21 @@ pub fn view(theme: &Theme, monitor: &Monitor) -> Rectangle {
     // the cover starts level with the month's grid, under the day
     let below_heading = fixed_height(&heading);
 
-    let playing = playing::view(theme, &monitor.name, art)
-        .map(|playing| Column::new(vec![Box::new(spacer(below_heading)) as Box<dyn Widget>, Box::new(playing)]).width(art));
+    let playing = playing::view(theme, &monitor.name, art).map(|playing| {
+        Column::new(vec![
+            Box::new(spacer(below_heading)) as Box<dyn Widget>,
+            Box::new(playing),
+        ])
+        .width(art)
+    });
 
-    let notes = notes::view(theme, &monitor.name, width, room)
-        .map(|notes| Column::new(vec![Box::new(spacer(dash::BESIDE)) as Box<dyn Widget>, Box::new(notes)]).width(width));
+    let notes = notes::view(theme, &monitor.name, width, room).map(|notes| {
+        Column::new(vec![
+            Box::new(spacer(dash::BESIDE)) as Box<dyn Widget>,
+            Box::new(notes),
+        ])
+        .width(width)
+    });
 
     let row = Row::new(vec![
         Box::new(block(Some(calendar(theme, monitor, heading, width)), width)) as Box<dyn Widget>,
@@ -78,7 +88,11 @@ pub fn view(theme: &Theme, monitor: &Monitor) -> Rectangle {
 // the day as the one large element, then the month and week under it, over the month's grid
 fn heading(theme: &Theme, width: f32) -> Column {
     let clock = Clock::read();
-    let (days, day, month) = (clock.days(), clock.weekday_and_day(), clock.month_and_year());
+    let (days, day, month) = (
+        clock.days(),
+        clock.weekday_and_day(),
+        clock.month_and_year(),
+    );
     drop(clock);
 
     let (_, week) = calendar::iso_week(days);
@@ -92,7 +106,10 @@ fn heading(theme: &Theme, width: f32) -> Column {
                 .color(theme.on_surface),
         ) as Box<dyn Widget>,
         Box::new(spacer(space::SM)),
-        Box::new(small(format!("{month} · week {week}"), theme.on_surface_variant)),
+        Box::new(small(
+            format!("{month} · week {week}"),
+            theme.on_surface_variant,
+        )),
         Box::new(spacer(space::LG)),
     ])
     .width(width)

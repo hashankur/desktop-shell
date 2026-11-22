@@ -206,7 +206,14 @@ fn hints(rows: &[rows::Row], selected: usize) -> Vec<&'static str> {
         Some(Action::Volume) => hints.extend(["↵ mute", "-+ level"]),
         Some(Action::Brightness) => hints.push("-+ level"),
         Some(Action::Nothing) | None => {}
+        Some(Action::Folder(_)) => hints.push("↵ open"),
+        Some(Action::Up) => hints.push("↵ back"),
         Some(_) => hints.push("↵ choose"),
+    }
+
+    // inside a folder, whatever is selected
+    if rows.first().is_some_and(|row| row.action == Action::Up) {
+        hints.push("⌫ up");
     }
 
     hints.push("esc close");
