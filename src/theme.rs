@@ -18,9 +18,9 @@ use amane::{Color, Service, Weight};
  */
 pub const SCRIM_OPACITY: f32 = 0.60;
 
-// names and titles
+// names, titles and the bar's numbers
 pub const SANS: &str = "Outfit";
-// readouts: times, numbers, labels
+// the small labels: units after a value, and other small text
 pub const MONO: &str = "Iosevka";
 
 // how surfaces come and go, in seconds and pixels
@@ -295,7 +295,7 @@ pub mod list {
 }
 
 pub mod bar {
-    pub const HEIGHT: f32 = 44.0;
+    pub const HEIGHT: f32 = 40.0;
     // the workspace line along the top edge
     pub const LINE: f32 = 2.0;
     pub const LINE_GAP: f32 = 5.0;

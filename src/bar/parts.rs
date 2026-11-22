@@ -7,7 +7,7 @@ use amane::{
 
 use crate::hover;
 use crate::icons;
-use crate::theme::{MONO, Theme, bar};
+use crate::theme::{MONO, SANS, Theme, bar};
 
 // the small pieces every bar group is built from
 
@@ -35,7 +35,7 @@ pub fn unit(label: &str, theme: &Theme) -> Text {
 pub fn reading(value: impl Into<String>, label: &str, theme: &Theme) -> Row {
     Row::new(children![
         Text::new(value)
-            .font(MONO)
+            .font(SANS)
             .size(bar::TEXT)
             .weight(bar::TEXT_WEIGHT)
             .color(theme.on_surface_variant),

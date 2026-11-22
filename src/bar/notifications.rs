@@ -5,7 +5,7 @@ use crate::history;
 use crate::hover;
 use crate::surface::{Kind, Surface};
 use crate::toast::Quiet;
-use crate::theme::{MONO, Theme, bar};
+use crate::theme::{SANS, Theme, bar};
 
 /*
  * the bell and how many notifications are waiting, in the bar's right corner; a
@@ -44,7 +44,7 @@ pub fn view(theme: &Theme, monitor: &str) -> Option<Rectangle> {
 
         items.push(Box::new(
             Text::new(count.to_string())
-                .font(MONO)
+                .font(SANS)
                 .size(bar::TEXT)
                 .weight(bar::TEXT_WEIGHT)
                 .color(count_color),

@@ -6,7 +6,7 @@ use crate::clock::Clock;
 use crate::hover;
 use crate::surface::{Kind, Surface};
 use crate::text::shorten;
-use crate::theme::{MONO, SANS, Theme, bar};
+use crate::theme::{SANS, Theme, bar};
 
 // more than this many others today reads as this many
 const MOST_OTHERS: usize = 9;
@@ -51,7 +51,7 @@ pub fn view(theme: &Theme, monitor: &str) -> Option<Rectangle> {
         Box::new(dot),
         Box::new(
             Text::new(countdown)
-                .font(MONO)
+                .font(SANS)
                 .size(bar::TEXT)
                 .weight(bar::TEXT_WEIGHT)
                 .color(label_color),
@@ -61,7 +61,7 @@ pub fn view(theme: &Theme, monitor: &str) -> Option<Rectangle> {
     if others > 0 {
         items.push(Box::new(
             Text::new(format!("+{}", others.min(MOST_OTHERS)))
-                .font(MONO)
+                .font(SANS)
                 .size(bar::TEXT)
                 .weight(bar::TEXT_WEIGHT)
                 .color(quiet_color),
