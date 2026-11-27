@@ -132,28 +132,23 @@ pub mod toast {
     // the body is cut after this many lines
     pub const BODY_LINES: usize = 2;
 
-    // small text over a window needs more than the surfaces' scrim, so the wash is denser
-    pub const SCRIM_OPACITY: f32 = 0.80;
     /*
-     * the scrim comes in from the screen's corner instead of sitting behind
-     * the text: full strength over the text and off the edges, fading out
-     * to the left and below. this is its fade, as a blur in pixels
+     * small text over a window needs more than the surfaces' scrim, so the
+     * wash is denser. it is an uneven pool of dark in the screen's corner
+     * (see wash.rs), dense over the text and easing out around it
      */
-    pub const WASH: f32 = 120.0;
-
-    /*
-     * the wash's edge sits this far past the text, so the text stays on the
-     * dense part: a blur spans two deviations, and 1.8 of them in is ~96%,
-     * so a long line doesn't run out onto the thin edge
-     */
-    pub const fn inset() -> f32 {
-        WASH * 0.9
-    }
-
-    // how far past its edge the wash still shows; it is gone by three deviations
-    pub const fn fade() -> f32 {
-        WASH * 1.5
-    }
+    pub const SCRIM_OPACITY: f32 = 0.75;
+    // how many times the text's size the wash may spread to; the more, the gentler the fade
+    pub const REACH_X: f32 = 2.0;
+    pub const REACH_Y: f32 = 3.0;
+    // how far its outline wanders and how big its lobes are, as parts of the
+    // text's height, so a small popup's wash has the same character
+    pub const SWAY: f32 = 0.15;
+    pub const LOBES: f32 = 2.2;
+    // how square the dense part is: 2 is an ellipse, more is closer to the text's own rectangle
+    pub const ROUNDNESS: f32 = 3.0;
+    // which outline it is; any number gives another one, always the same
+    pub const SEED: f32 = 18.0;
 }
 
 // notifications kept across restarts, until they are dismissed or too old

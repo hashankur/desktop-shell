@@ -23,6 +23,7 @@ mod text;
 mod theme;
 mod toast;
 mod wallpaper;
+mod wash;
 
 use amane::{App, Apps, Service};
 

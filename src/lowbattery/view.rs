@@ -1,13 +1,14 @@
 use amane::{
-    Column, Horizontal, Layer, LayerWindow, Monitor, Padding, Parent, Rectangle, Service, Shadow,
-    Size, Stack, Vertical, Widget, Zone,
+    Column, Horizontal, Layer, LayerWindow, Monitor, Padding, Parent, Rectangle, Service, Size,
+    Stack, Vertical, Widget, Zone,
 };
 
 use super::{Alert, Level, LowBattery};
 use crate::charge::{self, Charge};
 use crate::compositor;
 use crate::motion;
-use crate::theme::{self, Theme, grid, low_battery, role, space, toast, weight};
+use crate::theme::{self, Theme, grid, low_battery, role, space, weight};
+use crate::wash;
 
 /*
  * bottom left on the grid's margin, on the output being worked on: that the
@@ -44,37 +45,14 @@ pub fn view(monitor: &Monitor) -> LayerWindow {
         Size::Parent => 1.0,
     };
 
-    let (margin, inset, fade) = (grid::MARGIN, toast::inset(), toast::fade());
+    let margin = grid::MARGIN;
 
-    // the window runs from the screen's corner to where the wash has faded out
-    let reach = inset + fade;
+    // from the screen's corner to the text's far corner, and the window that holds the wash
+    let text_box = (margin + width, height + margin);
+    let (window_width, window_height) = wash::window(text_box, monitor);
+    let top = window_height - height - margin;
 
-    /*
-     * a rectangle past the screen's bottom and left edges, blurred into a
-     * shadow: dense over the text and off the edges, fading out to the right
-     * and above
-     */
-    let wash = Rectangle::new()
-        .width(inset + width + margin + fade)
-        .height(inset + height + margin + fade)
-        .translate(-fade, 0.0)
-        .shadow(
-            Shadow::drop(theme.scrim)
-                .opacity(toast::SCRIM_OPACITY)
-                .blur(toast::WASH),
-        );
-
-    let wash = Rectangle::new()
-        .width(Parent)
-        .height(Parent)
-        .padding(Padding {
-            top: fade,
-            right: 0.0,
-            bottom: 0.0,
-            left: 0.0,
-        })
-        .opacity(motion.scrim)
-        .child(wash);
+    let wash = wash::corner(wash::Corner::BottomLeft, theme.scrim, text_box).opacity(motion.scrim);
 
     let block = Rectangle::new()
         .width(width)
@@ -87,24 +65,20 @@ pub fn view(monitor: &Monitor) -> LayerWindow {
         .width(Parent)
         .height(Parent)
         .padding(Padding {
-            top: reach,
+            top,
             right: 0.0,
             bottom: 0.0,
             left: margin,
         })
         .child(block);
 
-    place(
-        LayerWindow::new()
-            .width(margin + width + reach)
-            .height(reach + height + margin),
-    )
-    .visible(true)
-    .click_through()
-    .child(Stack::new(vec![
-        Box::new(wash) as Box<dyn Widget>,
-        Box::new(text),
-    ]))
+    place(LayerWindow::new().width(window_width).height(window_height))
+        .visible(true)
+        .click_through()
+        .child(Stack::new(vec![
+            Box::new(wash) as Box<dyn Widget>,
+            Box::new(text),
+        ]))
 }
 
 // over everything, so a full-screen window or an open surface doesn't hide it

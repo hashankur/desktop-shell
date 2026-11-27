@@ -10,13 +10,14 @@ use std::time::{Duration, SystemTime};
 
 use amane::{
     Button, Horizontal, InputArea, Layer, LayerWindow, Monitor, Notification, Notifications,
-    Parent, Pointer, Rectangle, Service, Shadow, Size, Stack, Urgency, Vertical, Widget, Zone,
+    Parent, Pointer, Rectangle, Service, Size, Stack, Urgency, Vertical, Widget, Zone,
 };
 
 use crate::compositor;
 use crate::hover;
 use crate::motion;
 use crate::theme::{self, grid, timing, toast};
+use crate::wash;
 
 // how often the toast checks whether the newest notification should still show
 const POLL: Duration = Duration::from_millis(250);
@@ -157,39 +158,15 @@ pub fn view(monitor: &Monitor) -> LayerWindow {
     let id = note.id();
     let key = hover::key(&monitor.name, "toast");
 
-    let (margin, inset, fade) = (grid::MARGIN, toast::inset(), toast::fade());
+    let margin = grid::MARGIN;
 
-    // the window runs from the screen's corner to where the wash has faded out
-    let left = inset + fade;
-    let window_width = left + width + margin;
-    let window_height = margin + height + left;
+    // from the screen's corner to the text's far corner, and the window that holds the wash
+    let text_box = (width + margin, margin + height);
+    let (window_width, window_height) = wash::window(text_box, monitor);
+    let left = window_width - width - margin;
 
-    /*
-     * a rectangle past the screen's top and right edges, blurred into a
-     * shadow: dense over the text and off the edges, fading out to the left
-     * and below. it comes in first and leaves last, like a surface's scrim
-     */
-    let wash = Rectangle::new()
-        .width(inset + width + margin + fade)
-        .height(fade + margin + height + inset)
-        .translate(0.0, -fade)
-        .shadow(
-            Shadow::drop(theme.scrim)
-                .opacity(toast::SCRIM_OPACITY)
-                .blur(toast::WASH),
-        );
-
-    let wash = Rectangle::new()
-        .width(Parent)
-        .height(Parent)
-        .padding(amane::Padding {
-            top: 0.0,
-            right: 0.0,
-            bottom: 0.0,
-            left: fade,
-        })
-        .opacity(motion.scrim)
-        .child(wash);
+    // it comes in first and leaves last, like a surface's scrim
+    let wash = wash::corner(wash::Corner::TopRight, theme.scrim, text_box).opacity(motion.scrim);
 
     // it comes down from above, the way it leaves too
     let card = Rectangle::new()
