@@ -64,6 +64,17 @@ pub mod low_battery {
     pub const WIDTH: f32 = 260.0;
 }
 
+// claude code's plan limits, in the bar
+pub mod claude {
+    // the share of a limit used from which it is drawn in the error colour
+    pub const HIGH: f32 = 0.85;
+
+    // the week's track on hover: its length and height, and the mark for how far through the week it is
+    pub const TRACK: f32 = 44.0;
+    pub const TRACK_HEIGHT: f32 = 10.0;
+    pub const TRACK_MARK: f32 = 1.0;
+}
+
 // the 12-column grid every surface snaps to, and the spacing steps between things
 pub mod grid {
     pub const COLUMNS: u32 = 12;

@@ -39,6 +39,11 @@ pub fn reading(value: impl Into<String>, label: &str, theme: &Theme) -> Row {
 
 // a level as a ring: a track with the value over it, from the top, clockwise
 pub fn ring(value: f32, theme: &Theme) -> Canvas {
+    ring_in(value, theme.primary, theme)
+}
+
+// the same, with the value drawn in a colour of its own, like a warning
+pub fn ring_in(value: f32, color: Color, theme: &Theme) -> Canvas {
     let middle = bar::RING / 2.0;
 
     // the stroke is centered on the radius, so half of it sits outside
@@ -56,7 +61,7 @@ pub fn ring(value: f32, theme: &Theme) -> Canvas {
                 .center(middle, middle)
                 .radius(radius)
                 .sweep(360.0 * value.clamp(0.0, 1.0))
-                .stroke(bar::RING_STROKE, theme.primary)
+                .stroke(bar::RING_STROKE, color)
                 .cap(Cap::Round),
         ])
 }

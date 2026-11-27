@@ -2,6 +2,7 @@ mod bar;
 mod calendar;
 mod cast;
 mod charge;
+mod claude;
 mod clock;
 mod compositor;
 mod files;
@@ -26,6 +27,7 @@ mod wallpaper;
 use amane::{App, Apps, Service};
 
 use cast::Cast;
+use claude::Claude;
 use compositor::Desktop;
 use history::History;
 use icons::Icons;
@@ -54,6 +56,8 @@ fn main() {
     drop(History::read());
     // watches the charge, so a low battery is warned about even before anything draws it
     drop(LowBattery::read());
+    // fetches claude code's limits in the background, so the bar has them at its first frame
+    drop(Claude::read());
     // fetches tasks in the background, so they're there when the dashboard or launcher opens
     drop(Tasks::read());
     // the app scan takes seconds, so it starts before the launcher is first opened

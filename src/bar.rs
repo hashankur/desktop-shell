@@ -1,5 +1,6 @@
 mod battery;
 mod cast;
+mod claude;
 mod clock;
 mod event;
 mod media;
@@ -135,6 +136,10 @@ fn right(theme: &Theme, monitor: &str) -> Rectangle {
 
     if let Some(cast) = cast::view(theme, monitor) {
         groups.push(Box::new(cast));
+    }
+
+    if let Some(claude) = claude::view(theme, monitor) {
+        groups.push(Box::new(claude));
     }
 
     groups.push(Box::new(net::view(theme, monitor)));
