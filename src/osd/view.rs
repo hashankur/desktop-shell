@@ -1,0 +1,188 @@
+use amane::{
+    Center, Column, Horizontal, Layer, LayerWindow, Monitor, Padding, Parent, Rectangle, Row,
+    Service, SpaceBetween, Stack, Start, Vertical, Widget, Zone, children,
+};
+
+use super::{Osd, Reading};
+use crate::compositor;
+use crate::motion;
+use crate::theme::{self, Theme, grid, osd, size};
+use crate::wash;
+
+/*
+ * bottom right on the grid's margin, on the output being worked on: what
+ * changed, small, and its level, as a number and a hairline. it sits on the
+ * toast's wash, coming in from the screen's corner, so it reads over any
+ * window without a box. it comes up from below and takes no clicks
+ */
+pub fn view(monitor: &Monitor) -> LayerWindow {
+    let theme = theme::current();
+
+    let state = Osd::read();
+    let (shown, last) = (state.shown(), state.last());
+    drop(state);
+
+    let here = compositor::focused_output().is_none_or(|output| output == monitor.name);
+
+    let motion = motion::presence(&format!("osd/{}", monitor.name), here && shown.is_some());
+
+    let drawn = here && (shown.is_some() || motion.moving);
+
+    // the one fading out is the one that was shown
+    let Some(reading) = shown.or(last).filter(|_| drawn) else {
+        return place(LayerWindow::new().width(1.0).height(1.0)).visible(false);
+    };
+
+    let width = osd::WIDTH;
+    let height = height(reading);
+
+    let margin = grid::MARGIN;
+
+    // from the screen's corner to the text's far corner, and the window that holds the wash
+    let text_box = (width + margin, height + margin);
+    let (window_width, window_height) = wash::window(text_box, monitor);
+    let (left, top) = (
+        window_width - width - margin,
+        window_height - height - margin,
+    );
+
+    let wash = wash::corner(wash::Corner::BottomRight, theme.scrim, text_box).opacity(motion.scrim);
+
+    let block = Rectangle::new()
+        .width(width)
+        .height(height)
+        .opacity(motion.content)
+        .translate(0.0, motion.shift)
+        .child(content(reading, &theme));
+
+    let text = Rectangle::new()
+        .width(Parent)
+        .height(Parent)
+        .padding(Padding {
+            top,
+            right: 0.0,
+            bottom: 0.0,
+            left,
+        })
+        .child(block);
+
+    place(LayerWindow::new().width(window_width).height(window_height))
+        .visible(true)
+        .click_through()
+        .child(Stack::new(vec![
+            Box::new(wash) as Box<dyn Widget>,
+            Box::new(text),
+        ]))
+}
+
+// over everything, so a full-screen window or an open surface doesn't hide it
+fn place(window: LayerWindow) -> LayerWindow {
+    window
+        .anchor_vertical(Vertical::Bottom)
+        .anchor_horizontal(Horizontal::Right)
+        .layer(Layer::Overlay)
+        .space(Zone::Ignore)
+        .namespace("yohaku-osd")
+}
+
+// what it is called, what it reads, and how full its line is; the microphone has no line
+fn parts(reading: Reading) -> (&'static str, String, Option<f32>) {
+    let fraction = |percent: u8| (f32::from(percent) / 100.0).clamp(0.0, 1.0);
+
+    match reading {
+        // a muted level still shows where it was, but its line is empty
+        Reading::Volume { muted: true, .. } => ("volume", String::from("muted"), Some(0.0)),
+
+        // wpctl can go past 100; the number says so, the line stops full
+        Reading::Volume { percent, .. } => ("volume", percent.to_string(), Some(fraction(percent))),
+
+        Reading::Microphone { muted } => {
+            let state = if muted { "muted" } else { "on" };
+
+            ("microphone", String::from(state), None)
+        }
+
+        Reading::Brightness { percent } => {
+            ("brightness", percent.to_string(), Some(fraction(percent)))
+        }
+    }
+}
+
+fn line_height() -> f32 {
+    theme::line(size::MD)
+}
+
+fn height(reading: Reading) -> f32 {
+    match parts(reading).2 {
+        Some(_) => line_height() + osd::TRACK_GAP + osd::TRACK,
+        None => line_height(),
+    }
+}
+
+fn content(reading: Reading, theme: &Theme) -> Column {
+    let (label, value, level) = parts(reading);
+
+    let head = Row::new(children![
+        theme::role::label(label).color(theme.on_surface_variant),
+        theme::role::label(value)
+            .size(size::MD)
+            .color(theme.on_surface)
+    ])
+    .width(osd::WIDTH)
+    .justify(SpaceBetween)
+    .align(Center);
+
+    let head = Rectangle::new()
+        .width(osd::WIDTH)
+        .height(line_height())
+        .align_child(Start, Center)
+        .child(head);
+
+    let mut lines: Vec<Box<dyn Widget>> = vec![Box::new(head)];
+
+    if let Some(level) = level {
+        let filled = Rectangle::new()
+            .width(osd::WIDTH * level)
+            .height(osd::TRACK)
+            .fill(theme.on_surface_variant);
+
+        lines.push(Box::new(
+            Rectangle::new().width(osd::WIDTH).height(osd::TRACK_GAP),
+        ));
+        lines.push(Box::new(
+            Rectangle::new()
+                .width(osd::WIDTH)
+                .height(osd::TRACK)
+                .fill(theme.outline_variant)
+                .child(filled),
+        ));
+    }
+
+    Column::new(lines).width(osd::WIDTH)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_level_past_full_reads_true_but_fills_the_line_once() {
+        let (label, value, level) = parts(Reading::Volume {
+            percent: 130,
+            muted: false,
+        });
+
+        assert_eq!((label, value.as_str(), level), ("volume", "130", Some(1.0)));
+    }
+
+    #[test]
+    fn muted_says_so_and_empties_the_line() {
+        let (_, value, level) = parts(Reading::Volume {
+            percent: 60,
+            muted: true,
+        });
+
+        assert_eq!((value.as_str(), level), ("muted", Some(0.0)));
+        assert_eq!(parts(Reading::Microphone { muted: false }).2, None);
+    }
+}

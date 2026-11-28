@@ -1,0 +1,16 @@
+#!/bin/sh
+
+# keeps unformatted code out of commits. it checks instead of rewriting, so a
+# partly staged file is never changed behind your back: run `cargo fmt` to fix
+
+# git runs this in the shell that ran `git commit`, which is the flake shell
+# when direnv is loaded; refusing is better than skipping the check unseen
+if ! command -v cargo >/dev/null 2>&1; then
+    echo "pre-commit: cargo not found; commit from the flake shell (direnv)" >&2
+    exit 1
+fi
+
+if ! cargo fmt --check >/dev/null 2>&1; then
+    echo "pre-commit: the code isn't formatted; run 'cargo fmt' and stage the result" >&2
+    exit 1
+fi

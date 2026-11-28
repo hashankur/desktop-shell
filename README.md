@@ -1,93 +1,117 @@
-# Desktop Shell
+# yohaku
 
-A [Quickshell](https://quickshell.outfoxxed.me/) based UI for the [Niri](https://github.com/YaLTeR/niri) Wayland compositor.
+A desktop shell for Wayland compositors, written in Rust on [Amane](https://github.com/MystiaFin/amane) (wlr-layer-shell). It runs under [umbriel](https://github.com/noctalia-dev/umbriel) or [niri](https://github.com/YaLTeR/niri).
 
-> **Note:** The older AGS (Aylur's GTK Shell) version of this config is available on the [`ags/main`](https://github.com/hashankur/desktop-shell/tree/ags/main) branch.
+![yohaku](./assets/yohaku.jpg)
 
-## Preview
+## Older versions
 
-Top bar with workspace indicators, system stats, clock, media, tray, wifi, battery, and power button. Fullscreen overlays for launcher, clipboard, dashboard, and power menu.
+The earlier versions of this shell live on their own branches. They are no longer maintained.
 
-![screenshot](./assets/screen.png)
+<table>
+  <tr>
+    <td width="50%">
+      <a href="https://github.com/hashankur/desktop-shell/tree/ags/main"><img src="./assets/ags.jpg" alt="AGS version"></a>
+    </td>
+    <td width="50%">
+      <a href="https://github.com/hashankur/desktop-shell/tree/quickshell/main"><img src="./assets/quickshell.jpg" alt="Quickshell version"></a>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <b><a href="https://github.com/hashankur/desktop-shell/tree/ags/main">AGS</a></b>, niri
+    </td>
+    <td>
+      <b><a href="https://github.com/hashankur/desktop-shell/tree/quickshell/main">Quickshell</a></b>, niri
+    </td>
+  </tr>
+</table>
+
+Each branch has its own README with install steps.
 
 ## Features
 
-- **Top bar**: per-screen, with Niri workspace strip, CPU/RAM/GPU/temp rings, focused window, clock, next-event chip, media, system tray, WiFi, battery, power button
-- **App launcher**: fuzzy search over desktop entries, keyboard navigation, Alt+number shortcuts
-- **Clipboard history**: `cliphist`-backed picker
-- **Dashboard**: tabbed overlay with calendar, notification history, usage graphs, and media controls
-- **Calendar**: ICS feeds (Google Calendar secret address or any ICS URL) with per-feed event colors, dots on the month grid, click a day to drill into its events
-- **Next-event dot**: event-colored dot beside the clock (plus `in 21m` once a start is within 30 minutes); hover opens a card with title, time range, countdown and an in-progress bar; click opens the dashboard
-- **Notifications**: dismiss, click-to-invoke actions; critical urgency gets sticky toasts, error accent, and DND bypass
-- **OSD**: volume, microphone, and brightness (single shared pill)
-- **Power menu**: lock, logout, suspend, shutdown, restart, firmware setup
-
-## Roadmap
-
-- Built-in lock screen (Quickshell libraries instead of an external locker)
-- Wallpaper manager
-- Theme/scheme manager (light/dark and accent switching)
+- **Bar**: one per screen, with workspaces, the focused window, clock, next calendar event, notification count, Spotify, network, battery, screen-share indicator, and CPU/RAM/GPU/temperature rings
+- **Launcher**: fuzzy search over desktop entries, pinned and recent apps, and `>` for commands (power actions, `> task <title> [date]` to add a Google Task)
+- **Clipboard history**: `cliphist` picker with a preview of the selected clip; clips that look like passwords are hidden until you reveal them
+- **Dashboard**: month calendar with an agenda and Google Tasks, Spotify with cover art, and notifications grouped by app
+- **Settings**: quick toggles, network, Bluetooth and appearance
+- **Wallpaper and colours**: a wallpaper picker that derives the colour scheme with [matugen](https://github.com/InioX/matugen)
+- **Notifications**: it is the notification server, with toasts, a history that survives restarts (kept for 3 days) and do-not-disturb
+- **OSD** for volume and brightness, and a **low battery** warning
+- **Lock screen**: the shell's own, using the compositor's session lock and PAM
+- **Screenshots**: region or whole screen, saved to `~/Pictures/Screenshots` and copied to the clipboard
+- **Power menu**: lock, logout, suspend, restart, shutdown
 
 ## Requirements
 
 | Dependency | Purpose |
 |---|---|
-| [Quickshell](https://quickshell.outfoxxed.me/) >= 0.3.0 | Shell framework |
-| [Niri](https://github.com/YaLTeR/niri) | Wayland compositor |
-| [qml-niri](https://github.com/imiric/qml-niri) | QML plugin (`import Niri`) for workspaces / window state |
-| [cliphist](https://github.com/sentriz/cliphist) | Clipboard history |
-| [wl-clipboard](https://github.com/bugaevc/wl-clipboard) | `wl-copy` for clipboard writes |
-| [curl](https://curl.se/) | Calendar feed fetching |
-| [MoreWaita](https://github.com/somepaulo/MoreWaita) | Icon theme |
+| [Amane](https://github.com/MystiaFin/amane) | Shell framework and the `amane` CLI |
+| [umbriel](https://github.com/noctalia-dev/umbriel) or [niri](https://github.com/YaLTeR/niri) | Compositor (workspaces, focused window, logout) |
+| `jq`, `curl` | Compositor stream, calendar, tasks, cover art |
+| [cliphist](https://github.com/sentriz/cliphist), [wl-clipboard](https://github.com/bugaevc/wl-clipboard) | Clipboard history and copying |
+| [grim](https://sr.ht/~emersion/grim/), [ImageMagick](https://imagemagick.org/) | Screenshots, wallpaper thumbnails |
+| `playerctl` | Spotify cover art |
+| `wpctl` (WirePlumber), `brightnessctl` | Volume and brightness OSD |
+| `powerprofilesctl` | Power profile in settings |
+| [matugen](https://github.com/InioX/matugen) | Colour schemes from a wallpaper (optional) |
+| `openssl`, `xdg-open` | Google sign-in only |
 
 ## Installation
 
+The shell reads its own config from `~/.config/amane/yohaku`, so clone it there:
+
 ```sh
-git clone https://github.com/hashankur/desktop-shell.git ~/.config/quickshell/neue
+git clone https://github.com/hashankur/desktop-shell.git ~/.config/amane/yohaku
+amane target ~/.config/amane/yohaku
+amane compile
+amane run
 ```
 
-Ensure the required dependencies are installed, then launch with the command below.
+Start `amane run` from your compositor's autostart. While hacking on it, `amane dev` rebuilds and restarts the shell on every save.
+
+It starts its own notification server, unless another daemon already owns the name. Stop `mako`, `dunst` or similar first.
 
 ## Usage
 
-```sh
-qs -c neue -d
-```
-
-The shell auto-reloads on file changes.
-
-### Calendar events
-
-Create `~/.config/quickshell/calendar.json` with your ICS feed URLs (Google Calendar: *Settings → your calendar → Integrate with third-party apps*, use the secret address in iCal format):
-
-```json
-{
-  "feeds": [
-    {
-      "url": "https://calendar.google.com/calendar/ical/your.address%40gmail.com/private-abc123/basic.ics",
-       "color": "#039BE5"
-    }
-  ]
-}
-```
-
-### IPC
+Every surface is driven over IPC, so bind these to keys in your compositor:
 
 ```sh
-# Toggle app launcher (also: open, close)
-quickshell ipc --path ~/.config/quickshell/neue/shell.qml call launcher toggle
-
-# Toggle clipboard history (also: open, close)
-quickshell ipc --path ~/.config/quickshell/neue/shell.qml call clipboard toggle
-
-# Toggle power menu (also: open, close)
-quickshell ipc --path ~/.config/quickshell/neue/shell.qml call powermenu toggle
-
-# Toggle dashboard (also: open, close); jump to a tab with: openView overview|system|mpris
-quickshell ipc --path ~/.config/quickshell/neue/shell.qml call dashboard toggle
-
-# Toggle quick settings (also: open, close)
-quickshell ipc --path ~/.config/quickshell/neue/shell.qml call quicksettings toggle
+amane ipc call launcher toggle            # also: show, hide
+amane ipc call clipboard toggle
+amane ipc call power toggle
+amane ipc call dashboard toggle
+amane ipc call settings toggle            # or: settings show quick|network|bluetooth|appearance
+amane ipc call screenshot region          # or: screen, cancel
+amane ipc call lock
+amane ipc call wallpaper set <path>
 ```
 
-Bind these to compositor keybindings for keyboard-driven access.
+Only one surface is open at a time, and `Esc` closes it.
+
+### Pinned apps
+
+List app names in `~/.config/amane/yohaku/pinned`, one per line. Lines starting with `#` are notes. Without the file, nothing is pinned.
+
+### Wallpapers
+
+Put images in `~/Pictures/Wallpapers` and pick one on the Appearance page of settings. With `matugen` installed the colour scheme follows the wallpaper.
+
+### Calendar and tasks
+
+Events and tasks come from the Google Calendar and Tasks APIs. Create a Desktop OAuth client in a Google Cloud project with both APIs enabled, download its JSON, then sign in once:
+
+```sh
+amane ipc call calendar login ~/Downloads/client.json
+```
+
+Without it, the calendar shows no events and the shell works as before. `amane ipc call calendar refresh` and `amane ipc call tasks refresh` fetch on demand.
+
+### State
+
+What the shell writes back (notifications, recent apps, Google credentials, the current wallpaper and scheme) lives in `~/.local/state/yohaku`. Deleting it resets the shell, and signs you out of Google.
+
+## License
+
+[MIT](./LICENSE)
