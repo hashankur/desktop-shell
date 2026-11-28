@@ -1,6 +1,6 @@
 # yohaku
 
-A desktop shell for Wayland compositors, written in Rust on [Amane](https://github.com/MystiaFin/amane) (wlr-layer-shell). It runs under umbriel or [niri](https://github.com/YaLTeR/niri).
+A desktop shell for Wayland compositors, written in Rust on [Amane](https://github.com/MystiaFin/amane) (wlr-layer-shell). It runs under [umbriel](https://github.com/noctalia-dev/umbriel) or [niri](https://github.com/YaLTeR/niri).
 
 ![yohaku](./assets/yohaku.jpg)
 
@@ -48,7 +48,7 @@ Each branch has its own README with install steps.
 | Dependency | Purpose |
 |---|---|
 | [Amane](https://github.com/MystiaFin/amane) | Shell framework and the `amane` CLI |
-| umbriel or [niri](https://github.com/YaLTeR/niri) | Compositor (workspaces, focused window, logout) |
+| [umbriel](https://github.com/noctalia-dev/umbriel) or [niri](https://github.com/YaLTeR/niri) | Compositor (workspaces, focused window, logout) |
 | `jq`, `curl` | Compositor stream, calendar, tasks, cover art |
 | [cliphist](https://github.com/sentriz/cliphist), [wl-clipboard](https://github.com/bugaevc/wl-clipboard) | Clipboard history and copying |
 | [grim](https://sr.ht/~emersion/grim/), [ImageMagick](https://imagemagick.org/) | Screenshots, wallpaper thumbnails |
@@ -111,3 +111,7 @@ Without it, the calendar shows no events and the shell works as before. `amane i
 ### State
 
 What the shell writes back (notifications, recent apps, Google credentials, the current wallpaper and scheme) lives in `~/.local/state/yohaku`. Deleting it resets the shell, and signs you out of Google.
+
+## License
+
+[MIT](./LICENSE)
