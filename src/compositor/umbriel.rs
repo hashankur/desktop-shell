@@ -7,7 +7,9 @@ use super::{Desktop, Focused, Space};
  * {"event":"workspaces","data":[...]} and {"event":"windows","data":[...]}.
  * an amane shell has no json crate, so jq flattens each snapshot into one
  * line: "W" plus tab-separated workspaces split by \x1e, or "T" plus the
- * focused window's app id and title. @tsv escapes tabs and newlines in titles
+ * focused window's app id and title. @tsv escapes tabs and newlines in titles.
+ * umbriel flags the last window of every workspace as focused, so only one
+ * that is on screen counts (the active one first); an empty workspace has none
  */
 const STREAM: &str = r#"umbriel subscribe workspaces,windows | jq --unbuffered -r '
   if .event == "workspaces" then
@@ -18,7 +20,7 @@ const STREAM: &str = r#"umbriel subscribe workspaces,windows | jq --unbuffered -
       (if .occupied then "1" else "0" end)
     ] | @tsv] | join("\u001e"))
   elif .event == "windows" then
-    "T\t" + ((.data | map(select(.focused)) | first) // {} | [.app_id // "", .title // ""] | @tsv)
+    "T\t" + ((.data | map(select(.focused and (.visible | . == null or .))) | ((map(select(.active)) | first) // first)) // {} | [.app_id // "", .title // ""] | @tsv)
   else empty end'"#;
 
 // reads the stream until it ends; says whether anything arrived, for the reconnect backoff
