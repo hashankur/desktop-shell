@@ -1,11 +1,12 @@
-use std::fs::{self, OpenOptions};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
 /*
  * writes beside the file and renames over it, so a reader, or amane's file
- * watcher, never sees half of it, and a crash never leaves it torn
+ * watcher, never sees half of it. it is on the disk before the rename, so a
+ * crash leaves the old file or the new one, never an empty one
  */
 pub fn write_atomic(path: &Path, contents: &str) -> io::Result<()> {
     if let Some(folder) = path.parent() {
@@ -15,7 +16,12 @@ pub fn write_atomic(path: &Path, contents: &str) -> io::Result<()> {
     let mut partial = path.as_os_str().to_owned();
     partial.push(".part");
 
-    fs::write(&partial, contents)?;
+    let mut file = File::create(&partial)?;
+
+    file.write_all(contents.as_bytes())?;
+    file.sync_all()?;
+    drop(file);
+
     fs::rename(&partial, path)
 }
 
@@ -41,6 +47,7 @@ pub fn write_private(path: &Path, contents: &str) -> io::Result<()> {
         .open(&partial)?;
 
     file.write_all(contents.as_bytes())?;
+    file.sync_all()?;
     drop(file);
 
     fs::rename(&partial, path)
