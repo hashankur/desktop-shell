@@ -27,7 +27,8 @@ pub struct Alert {
 
 /*
  * warns when the battery runs low while unplugged, once at 15% and again at
- * 5%, and again after a charge and another unplug. it is its own window on
+ * 5%, and again after a charge and another unplug. the first goes after a
+ * while, the critical one stays until it is plugged in. it is its own window on
  * the overlay layer, not a notification, because a toast sits on the top
  * layer and a full-screen window hides it. a start or a reload while it is
  * already low warns once more, which is fine
@@ -61,7 +62,9 @@ impl Service for LowBattery {
             let now = present.then(|| level(percent, charging, full)).flatten();
 
             if let Some(level) = fire(warned, now) {
-                until = Some(Instant::now() + Duration::from_secs_f32(timing::LOW_BATTERY));
+                // a critical one stays until it is plugged in, so it can't be missed
+                until = (level == Level::Low)
+                    .then(|| Instant::now() + Duration::from_secs_f32(timing::LOW_BATTERY));
 
                 let alert = Some(Alert { level, percent });
                 let mut state = Self::write();
@@ -97,9 +100,9 @@ impl LowBattery {
 /*
  * how low it is, if it is a reason to warn: only while discharging. amane
  * reads 0 when the file won't parse, which is not a flat battery, so that
- * counts as unknown
+ * counts as unknown. the bar's ring turns on the same levels
  */
-fn level(percent: u8, charging: bool, full: bool) -> Option<Level> {
+pub fn level(percent: u8, charging: bool, full: bool) -> Option<Level> {
     if charging || full || percent == 0 {
         return None;
     }

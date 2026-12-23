@@ -43,8 +43,8 @@ pub mod timing {
     pub const TOAST: f32 = 5.0;
     // how long the osd stays after the last change
     pub const OSD: f32 = 1.5;
-    // how long a low battery warning stays
-    pub const LOW_BATTERY: f32 = 10.0;
+    // how long a low battery warning stays; a critical one stays until it is plugged in
+    pub const LOW_BATTERY: f32 = 30.0;
     // how long after the shell starts a level change is taken as settling, not a key
     pub const OSD_SETTLE: f32 = 1.0;
 }

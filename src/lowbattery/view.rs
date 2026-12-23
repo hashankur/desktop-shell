@@ -91,7 +91,7 @@ fn place(window: LayerWindow) -> LayerWindow {
         .namespace("yohaku-low-battery")
 }
 
-// the word for how bad it is, and the line under it: the charge, and how long it will last
+// the word for how bad it is, and the charge under it
 fn parts(alert: Alert) -> (&'static str, String) {
     let word = match alert.level {
         Level::Low => "battery low",
@@ -101,14 +101,13 @@ fn parts(alert: Alert) -> (&'static str, String) {
     (word, format!("{}%", alert.percent))
 }
 
+/*
+ * the word in the error colour, the charge large under it so it reads at a
+ * glance from the corner of the eye, then how long it will last. a small
+ * grey line alone was easy to miss
+ */
 fn content(alert: Alert, theme: &Theme) -> Column {
     let (word, charge) = parts(alert);
-
-    // a critical one says so in the accent, like a critical toast
-    let accent = match alert.level {
-        Level::Low => theme.on_surface_variant,
-        Level::Critical => theme.error,
-    };
 
     // read only while it shows, so its estimate doesn't redraw anything the rest of the time
     let left = Charge::read()
@@ -116,18 +115,20 @@ fn content(alert: Alert, theme: &Theme) -> Column {
         .filter(|remaining| !remaining.charging)
         .map(|remaining| format!("{} left", charge::duration(remaining.minutes)));
 
-    let line = match left {
-        Some(left) => format!("{charge} · {left}"),
-        None => charge,
-    };
+    let head = role::label(word).color(theme.error);
+    let charge = role::title(charge).color(theme.on_surface);
 
-    let head = role::label(word).color(accent);
+    let mut lines: Vec<Box<dyn Widget>> = vec![Box::new(head), Box::new(charge)];
 
-    let line = role::row(line)
-        .weight(weight::SEMIBOLD)
-        .color(theme.on_surface);
+    if let Some(left) = left {
+        lines.push(Box::new(
+            role::row(left)
+                .weight(weight::SEMIBOLD)
+                .color(theme.on_surface_variant),
+        ));
+    }
 
-    Column::new(vec![Box::new(head) as Box<dyn Widget>, Box::new(line)])
+    Column::new(lines)
         .width(low_battery::WIDTH)
         .gap(space::SM / 2.0)
 }
