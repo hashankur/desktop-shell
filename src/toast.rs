@@ -25,8 +25,8 @@ const POLL: Duration = Duration::from_millis(250);
 /*
  * which notification the toast shows: the newest one that is still fresh,
  * or a critical one, which stays until it is dealt with. a toast under the
- * pointer stays too. the notification itself stays in the list after its
- * toast goes, for the bar's count and, later, the dashboard
+ * pointer stays too, until it is clicked. the notification itself stays in
+ * the list after its toast goes, for the bar's count and the dashboard
  */
 #[derive(Default)]
 pub struct Toast {
@@ -55,13 +55,15 @@ impl Service for Toast {
                 left = Some(SystemTime::now());
             }
 
-            let next = if held {
-                Self::read().shown.clone()
-            } else {
-                pick(&Self::read().shown, left)
-            };
+            let shown = Self::read().shown.clone();
 
-            if identity(&Self::read().shown) == identity(&next) {
+            // the pointer keeps it only while it is there to keep: a click dismisses it
+            let next = held
+                .then(|| current(&shown))
+                .flatten()
+                .or_else(|| pick(&shown, left));
+
+            if identity(&shown) == identity(&next) {
                 continue;
             }
 
@@ -83,6 +85,17 @@ fn identity(note: &Option<Notification>) -> Option<(u32, SystemTime)> {
 
 fn stamp(note: &Notification) -> (u32, SystemTime) {
     (note.id(), note.received())
+}
+
+// the one shown as it is now, since its sender may have replaced it; none once it is dismissed
+fn current(shown: &Option<Notification>) -> Option<Notification> {
+    let id = shown.as_ref()?.id();
+
+    Notifications::read()
+        .list()
+        .iter()
+        .find(|note| note.id() == id)
+        .cloned()
 }
 
 /*
