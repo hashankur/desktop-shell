@@ -56,7 +56,7 @@ Each branch has its own README with install steps.
 | `wpctl` (WirePlumber), `brightnessctl` | Volume and brightness OSD |
 | `powerprofilesctl` | Power profile in settings |
 | [matugen](https://github.com/InioX/matugen) | Colour schemes from a wallpaper (optional) |
-| `openssl`, `xdg-open` | Google sign-in only |
+| `xdg-open` | Google sign-in only |
 
 ## Installation
 

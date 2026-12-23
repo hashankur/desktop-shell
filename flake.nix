@@ -31,6 +31,14 @@
           ffmpeg
           imagemagick
           pulseaudio # pactl
+          jq
+          curl
+          grim
+          wl-clipboard
+          cliphist
+          matugen
+          playerctl
+          # wpctl, pw-dump, powerprofilesctl and brightnessctl come from the system, beside the services they talk to
         ];
 
         RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
