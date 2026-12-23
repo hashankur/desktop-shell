@@ -3,7 +3,7 @@ mod quiet;
 
 // the dashboard lists notifications the way a toast heads them
 pub use content::{age, sender};
-pub use quiet::Quiet;
+pub use quiet::{Quiet, holding};
 
 use std::thread;
 use std::time::{Duration, SystemTime};
@@ -98,13 +98,13 @@ fn idle(received: SystemTime, left: Option<SystemTime>, now: SystemTime) -> f32 
 }
 
 /*
- * do not disturb lets only critical ones through. only the toast on screen
- * has its time restarted by the pointer, not an older one that would
- * otherwise come back when it left
+ * do not disturb and a screen share let only critical ones through. only the
+ * toast on screen has its time restarted by the pointer, not an older one
+ * that would otherwise come back when it left
  */
 fn pick(shown: &Option<Notification>, left: Option<SystemTime>) -> Option<Notification> {
     let now = SystemTime::now();
-    let quiet = Quiet::read().on();
+    let quiet = holding();
     let shown = identity(shown);
 
     let fresh = |note: &&Notification| {
