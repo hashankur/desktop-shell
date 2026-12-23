@@ -1,10 +1,8 @@
-use std::env;
-use std::path::Path;
 use std::sync::OnceLock;
 
 use amane::{Color, Monitor, Parent, Rectangle};
 
-use crate::theme::toast;
+use crate::theme::{config_folder, toast};
 
 // which corner of the screen the wash sits in; the shader wants it as 0 or 1 on each axis
 pub enum Corner {
@@ -75,10 +73,9 @@ fn shader() -> Option<&'static str> {
     static PATH: OnceLock<Option<String>> = OnceLock::new();
 
     PATH.get_or_init(|| {
-        let home = env::var("HOME").ok()?;
-        let path = format!("{home}/.config/amane/yohaku/shaders/wash.wgsl");
+        let path = config_folder().join("shaders/wash.wgsl");
 
-        Path::new(&path).is_file().then_some(path)
+        path.is_file().then(|| path.to_string_lossy().into_owned())
     })
     .as_deref()
 }
