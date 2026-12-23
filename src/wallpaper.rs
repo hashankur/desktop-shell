@@ -2,6 +2,7 @@ mod matugen;
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::thread;
 
 use amane::{
@@ -90,13 +91,54 @@ pub fn view(_monitor: &Monitor) -> LayerWindow {
         .child(Rectangle::new().width(Parent).height(Parent).fill(fill))
 }
 
+// the wallpaper asked for last, and whether a thread is on it
+struct Picks {
+    next: Option<PathBuf>,
+    running: bool,
+}
+
+static PICKS: Mutex<Picks> = Mutex::new(Picks {
+    next: None,
+    running: false,
+});
+
+fn picks() -> MutexGuard<'static, Picks> {
+    PICKS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 /*
- * matugen first, so the colors are ready when the picture changes; a picture
- * matugen can't read still becomes the wallpaper, with the colors left as they
- * were. runs on its own thread, matugen takes a moment
+ * one at a time, since matugen takes a moment: picking several quickly ends
+ * on the last one, whichever takes longest, and the ones in between are skipped
  */
-fn apply(path: PathBuf) {
-    match matugen::scheme(&path) {
+fn work() {
+    loop {
+        let path = {
+            let mut picks = picks();
+
+            let Some(path) = picks.next.take() else {
+                picks.running = false;
+
+                return;
+            };
+
+            path
+        };
+
+        let scheme = matugen::scheme(&path);
+
+        if picks().next.is_none() {
+            apply(&path, scheme);
+        }
+    }
+}
+
+/*
+ * the colors first, so they are ready when the picture changes; a picture
+ * matugen can't read still becomes the wallpaper, with the colors left as
+ * they were
+ */
+fn apply(path: &Path, scheme: Option<String>) {
+    match scheme {
         Some(scheme) => {
             if let Err(error) = files::write_atomic(&theme::scheme_path(), &scheme) {
                 eprintln!("yohaku: failed to save the color scheme: {error}");
@@ -144,7 +186,16 @@ pub fn set(path: &Path) -> String {
         return format!("not a file: {}", path.display());
     }
 
-    thread::spawn(move || apply(path));
+    let mut picks = picks();
+
+    picks.next = Some(path);
+
+    // the thread already running takes it next
+    if !picks.running {
+        picks.running = true;
+
+        thread::spawn(work);
+    }
 
     String::from("ok")
 }
