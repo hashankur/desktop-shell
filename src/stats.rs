@@ -114,11 +114,18 @@ fn hwmon_named(name: &str) -> Option<PathBuf> {
         })
 }
 
-// amd's cpu package temperature is the input labelled Tctl, whichever number it has
-fn find_temp() -> Option<PathBuf> {
-    let folder = hwmon_named("k10temp")?;
+// each maker's cpu sensor, and the label its package temperature has: amd's, then intel's
+const CPU_SENSORS: [(&str, &str); 2] = [("k10temp", "Tctl"), ("coretemp", "Package id 0")];
 
-    let entries = fs::read_dir(&folder).ok()?;
+fn find_temp() -> Option<PathBuf> {
+    CPU_SENSORS
+        .iter()
+        .find_map(|(name, label)| labelled_input(&hwmon_named(name)?, label))
+}
+
+// the input with this label, whichever number it has
+fn labelled_input(folder: &Path, wanted: &str) -> Option<PathBuf> {
+    let entries = fs::read_dir(folder).ok()?;
 
     for entry in entries.filter_map(Result::ok) {
         let file = entry.file_name();
@@ -130,7 +137,7 @@ fn find_temp() -> Option<PathBuf> {
 
         let label = fs::read_to_string(entry.path()).unwrap_or_default();
 
-        if label.trim() == "Tctl" {
+        if label.trim() == wanted {
             let input = folder.join(format!("{sensor}_input"));
 
             return input.exists().then_some(input);
@@ -140,6 +147,7 @@ fn find_temp() -> Option<PathBuf> {
     None
 }
 
+// only amd's driver says how busy the gpu is in a file; intel's and nvidia's need a tool, so they have no ring
 fn find_gpu() -> Option<PathBuf> {
     let busy = hwmon_named("amdgpu")?.join("device/gpu_busy_percent");
 
