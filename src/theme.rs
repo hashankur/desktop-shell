@@ -277,6 +277,9 @@ pub mod bar {
     // the workspace line along the top edge
     pub const LINE: f32 = 2.0;
     pub const LINE_GAP: f32 = 5.0;
+    // how strong the segments of workspaces with windows, and of empty ones, are drawn
+    pub const LINE_OCCUPIED: f32 = 0.45;
+    pub const LINE_EMPTY: f32 = 0.6;
     // from the screen edge to the first and last item
     pub const EDGE: f32 = 20.0;
     // between groups; space alone sets them apart, so it is a wide step
