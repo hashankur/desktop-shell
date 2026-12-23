@@ -1,3 +1,4 @@
+mod backoff;
 mod bar;
 mod calendar;
 mod cast;
@@ -22,6 +23,7 @@ mod tasks;
 mod text;
 mod theme;
 mod toast;
+mod tools;
 mod wallpaper;
 mod wash;
 

@@ -80,7 +80,7 @@ pub fn save(lists: &[List], tasks: &[Task]) {
         ));
     }
 
-    let _ = files::write_atomic(&path(), &text);
+    let _ = files::write_private(&path(), &text);
 }
 
 // when the tasks were last fetched, which is when they were last saved
@@ -93,7 +93,7 @@ pub fn forget() {
 }
 
 // a tab or a line break would split the line
-fn clean(text: &str) -> String {
+pub fn clean(text: &str) -> String {
     text.replace(['\t', '\n', '\r'], " ")
 }
 

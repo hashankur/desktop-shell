@@ -1,7 +1,8 @@
 use super::due;
 use super::{List, Task};
 use crate::google::encode::{form, percent, unescape};
-use crate::google::{access_token, get, jq, run, send};
+use crate::google::{Failure, access_token, get, send};
+use crate::tools::{jq, run};
 
 const API: &str = "https://tasks.googleapis.com/tasks/v1";
 
@@ -175,8 +176,8 @@ fn parse_line(line: &str, list: &str) -> Option<Task> {
  * ticks a task off, or back on. unticking clears the time it was done too,
  * which is what google's apps send
  */
-pub fn set_done(list: &str, id: &str, done: bool, now: i64) -> Result<(), &'static str> {
-    let token = access_token(now).ok_or("couldn't renew the access token")?;
+pub fn set_done(list: &str, id: &str, done: bool, now: i64) -> Result<(), (Failure, &'static str)> {
+    let token = access_token(now).ok_or((Failure::Later, "couldn't renew the access token"))?;
 
     let body = if done {
         r#"{"status":"completed"}"#
@@ -188,15 +189,23 @@ pub fn set_done(list: &str, id: &str, done: bool, now: i64) -> Result<(), &'stat
 
     send("PATCH", &url, &token, body)
         .map(|_| ())
-        .ok_or("couldn't change a task")
+        .map_err(|failure| (failure, "couldn't change a task"))
 }
 
 /*
  * a new task at the top of a list, as google's apps put it; its id back.
+ * once google took it, a reply without an id counts as refused, not as
+ * something to send again: that would add it twice, and the fetch after a
+ * refusal brings the real one.
  * the body is built by jq, which quotes whatever the title holds
  */
-pub fn add(list: &str, title: &str, due: Option<i64>, now: i64) -> Result<String, &'static str> {
-    let token = access_token(now).ok_or("couldn't renew the access token")?;
+pub fn add(
+    list: &str,
+    title: &str,
+    due: Option<i64>,
+    now: i64,
+) -> Result<String, (Failure, &'static str)> {
+    let token = access_token(now).ok_or((Failure::Later, "couldn't renew the access token"))?;
 
     let due = due.map(due::format).unwrap_or_default();
 
@@ -214,17 +223,18 @@ pub fn add(list: &str, title: &str, due: Option<i64>, now: i64) -> Result<String
         ],
         "",
     )
-    .ok_or("couldn't write the new task")?;
+    .ok_or((Failure::Later, "couldn't write the new task"))?;
 
     let url = format!("{API}/lists/{}/tasks", percent(list));
 
-    let reply = send("POST", &url, &token, body.trim()).ok_or("couldn't add the task")?;
+    let reply = send("POST", &url, &token, body.trim())
+        .map_err(|failure| (failure, "couldn't add the task"))?;
 
-    let id = jq(r#".id // """#, &reply).ok_or("google's reply to a new task had no id")?;
+    let id = jq(r#".id // """#, &reply).unwrap_or_default();
     let id = id.trim();
 
     if id.is_empty() {
-        return Err("google's reply to a new task had no id");
+        return Err((Failure::Refused, "google's reply to a new task had no id"));
     }
 
     Ok(id.to_string())

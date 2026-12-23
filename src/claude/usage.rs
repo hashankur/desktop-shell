@@ -1,7 +1,7 @@
 use std::str::Lines;
 
 use crate::calendar::agenda::duration;
-use crate::google::jq;
+use crate::tools::jq;
 
 // the weekly limit's length, in seconds
 pub const WEEK: i64 = 7 * 24 * 60 * 60;

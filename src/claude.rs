@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use amane::Service;
 
-use crate::google::now;
+use crate::backoff::Backoff;
+use crate::clock::utc_now;
 
 pub use usage::Usage;
 
@@ -43,18 +44,20 @@ impl Service for Claude {
         Self { usage }
     }
 
-    // fetches at once unless the saved limits are fresh, then every interval
+    // fetches at once unless the saved limits are fresh, then every interval, sooner after a failure
     fn listen() {
-        let age = store::fetched_at().map_or(i64::MAX, |at| now() - at);
+        let age = store::fetched_at().map_or(i64::MAX, |at| utc_now() - at);
 
         if age < REFRESH.as_secs() as i64 {
             thread::sleep(REFRESH - Duration::from_secs(age.max(0) as u64));
         }
 
-        loop {
-            fetch_now();
+        let mut backoff = Backoff::default();
 
-            thread::sleep(REFRESH);
+        loop {
+            backoff.note(fetch_now());
+
+            thread::sleep(backoff.wait(REFRESH));
         }
     }
 }
@@ -68,17 +71,19 @@ impl Claude {
     }
 }
 
-// a failed fetch changes nothing
-fn fetch_now() {
-    let Some(usage) = api::usage(now()) else {
-        return;
+// a failed fetch changes nothing; whether it worked
+fn fetch_now() -> bool {
+    let Some(usage) = api::usage(utc_now()) else {
+        return false;
     };
 
     store::save(&usage);
-    FETCHED.store(now(), Ordering::Relaxed);
+    FETCHED.store(utc_now(), Ordering::Relaxed);
 
     // a write redraws every window that reads this, so only a real change is written
     if Claude::read().usage != Some(usage) {
         Claude::write().usage = Some(usage);
     }
+
+    true
 }

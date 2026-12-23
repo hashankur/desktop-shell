@@ -2,8 +2,9 @@ use amane::Service;
 
 use super::days::{GRID_DAYS, grid_start};
 use super::time::DAY;
-use super::{Calendar, api, now};
-use crate::clock;
+use super::{Calendar, api};
+use crate::clock::{self, utc_now};
+use crate::google;
 
 /*
  * a month the dashboard browsed to: the six weeks its grid shows. a failed
@@ -13,12 +14,13 @@ use crate::clock;
  * busy calendar stays under
  */
 pub fn fetch(year: i64, month: i64) {
+    let account = google::account();
     let offset = clock::read_offset();
     let first = grid_start(year, month);
 
     let (from, to) = (first * DAY - offset, (first + GRID_DAYS) * DAY - offset);
 
-    let Ok(events) = api::events(from, to, now(), offset) else {
+    let Ok(events) = api::events(from, to, utc_now(), offset) else {
         return;
     };
 
@@ -26,5 +28,7 @@ pub fn fetch(year: i64, month: i64) {
         return;
     }
 
-    Calendar::write().months.insert((year, month), events);
+    google::while_same(account, || {
+        Calendar::write().months.insert((year, month), events)
+    });
 }

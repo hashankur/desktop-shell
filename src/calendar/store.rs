@@ -36,7 +36,7 @@ pub fn save_events(events: &[Event]) {
         })
         .collect();
 
-    let _ = files::write_atomic(&events_path(), &text);
+    let _ = files::write_private(&events_path(), &text);
 }
 
 // when the events were last fetched, which is when they were last saved

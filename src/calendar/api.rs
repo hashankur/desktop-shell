@@ -1,7 +1,8 @@
 use super::Event;
 use super::time;
 use crate::google::encode::{form, percent, unescape};
-use crate::google::{access_token, get, jq};
+use crate::google::{access_token, get};
+use crate::tools::jq;
 
 const API: &str = "https://www.googleapis.com/calendar/v3";
 

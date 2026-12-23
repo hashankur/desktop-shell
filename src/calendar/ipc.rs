@@ -3,7 +3,8 @@ use std::sync::PoisonError;
 
 use amane::Service;
 
-use super::{Calendar, PROBLEM, now, sign_out, wake};
+use super::{Calendar, PROBLEM, sign_out, wake};
+use crate::clock::utc_now;
 use crate::google::login;
 
 /*
@@ -62,7 +63,7 @@ pub fn ipc(arguments: &[String]) -> String {
             drop(calendar);
 
             if let Some((at, problem)) = *PROBLEM.lock().unwrap_or_else(PoisonError::into_inner) {
-                let minutes = (now() - at).max(0) / 60;
+                let minutes = (utc_now() - at).max(0) / 60;
 
                 status.push_str(&format!("\nlast fetch failed {minutes} min ago: {problem}"));
             }

@@ -1,17 +1,21 @@
 mod api;
 pub mod due;
 mod ipc;
+mod queue;
 mod store;
 
-use std::collections::VecDeque;
 use std::sync::{Condvar, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use amane::Service;
 
-use crate::google::{self, Credentials, now};
+use crate::backoff::Backoff;
+use crate::clock::utc_now;
+use crate::google::{self, Credentials, Failure};
 
 pub use ipc::ipc;
+
+use queue::Change;
 
 // how often tasks are fetched again
 const REFRESH: Duration = Duration::from_secs(15 * 60);
@@ -49,9 +53,10 @@ pub struct Task {
 /*
  * google tasks: every list and its open tasks. like the calendar it starts
  * with what the last fetch saved, and a failed fetch keeps it. changes
- * show at once and go to google on the fetching thread; one google turns
- * down is put right by fetching again. nothing shows until the user has
- * signed in with tasks allowed
+ * show at once and go to google on the fetching thread, and wait in state
+ * until it takes them (see queue.rs); one it turns down is put right by
+ * fetching again. nothing shows until the user has signed in with tasks
+ * allowed
  */
 #[derive(Default)]
 pub struct Tasks {
@@ -64,7 +69,11 @@ impl Service for Tasks {
     fn new() -> Self {
         let ready = allowed();
         let (lists, tasks) = if ready {
-            store::load()
+            let (lists, mut tasks) = store::load();
+
+            queue::overlay(&mut tasks, &lists);
+
+            (lists, tasks)
         } else {
             Default::default()
         };
@@ -77,42 +86,33 @@ impl Service for Tasks {
     }
 
     /*
-     * sends the changes waiting, then fetches when asked or when the saved
-     * tasks are older than the refresh interval, then every interval
+     * sends the changes waiting, ones from an earlier run too, then fetches
+     * when asked or when the saved tasks are older than the refresh
+     * interval, then every interval, or sooner after a failure
      */
     fn listen() {
-        let mut asked = Asked {
-            fetch: store::fetched_at()
-                .and_then(|at| at.elapsed().ok())
-                .is_none_or(|age| age >= REFRESH),
-            changes: VecDeque::new(),
-        };
+        let mut fetching = store::fetched_at()
+            .and_then(|at| at.elapsed().ok())
+            .is_none_or(|age| age >= REFRESH);
+
+        let mut backoff = Backoff::default();
 
         loop {
-            while let Some(change) = asked.changes.pop_front() {
-                if !apply(change) {
-                    asked.fetch = true;
-                }
-            }
+            let (all_sent, refused) = send_waiting();
+            let fetched = !(fetching || refused) || fetch();
 
-            if asked.fetch {
-                fetch();
-            }
+            backoff.note(all_sent && fetched);
 
             let (lock, signal) = &WAKE;
             let waiting = lock.lock().unwrap_or_else(PoisonError::into_inner);
 
             let (mut waiting, timeout) = signal
-                .wait_timeout_while(waiting, REFRESH, |asked| {
-                    !asked.fetch && asked.changes.is_empty()
+                .wait_timeout_while(waiting, backoff.wait(REFRESH), |asked| {
+                    !asked.fetch && !asked.send
                 })
                 .unwrap_or_else(PoisonError::into_inner);
 
-            asked = std::mem::take(&mut *waiting);
-
-            if timeout.timed_out() {
-                asked.fetch = true;
-            }
+            fetching = std::mem::take(&mut *waiting).fetch || timeout.timed_out();
         }
     }
 }
@@ -151,31 +151,17 @@ fn allowed() -> bool {
         .is_some_and(|credentials| credentials.signed_in() && credentials.granted(google::TASKS))
 }
 
-enum Change {
-    Done {
-        list: String,
-        id: String,
-        done: bool,
-    },
-    Add {
-        local: String,
-        list: String,
-        title: String,
-        due: Option<i64>,
-    },
-}
-
 // what the fetching thread is asked to do when it wakes
 #[derive(Default)]
 struct Asked {
     fetch: bool,
-    changes: VecDeque<Change>,
+    send: bool,
 }
 
 static WAKE: (Mutex<Asked>, Condvar) = (
     Mutex::new(Asked {
         fetch: false,
-        changes: VecDeque::new(),
+        send: false,
     }),
     Condvar::new(),
 );
@@ -183,22 +169,20 @@ static WAKE: (Mutex<Asked>, Condvar) = (
 // why the last fetch or change failed and when, for the ipc status
 static PROBLEM: Mutex<Option<(i64, &'static str)>> = Mutex::new(None);
 
-// how many tasks have been added here, for their ids until google gives theirs
-static ADDED: Mutex<u64> = Mutex::new(0);
-
-fn ask(fetch: bool, change: Option<Change>) {
+// wakes the fetching thread, which always sends what waits first
+fn wake(fetch: bool) {
     let (lock, signal) = &WAKE;
     let mut asked = lock.lock().unwrap_or_else(PoisonError::into_inner);
 
     asked.fetch |= fetch;
-    asked.changes.extend(change);
+    asked.send = true;
 
     drop(asked);
     signal.notify_one();
 }
 
 fn problem(what: Option<&'static str>) {
-    *PROBLEM.lock().unwrap_or_else(PoisonError::into_inner) = what.map(|what| (now(), what));
+    *PROBLEM.lock().unwrap_or_else(PoisonError::into_inner) = what.map(|what| (utc_now(), what));
 }
 
 /*
@@ -218,14 +202,15 @@ pub fn toggle(id: &str) {
 
     task.done = !task.done;
 
-    let change = Change::Done {
+    // queued before the tasks are let go, so a fetch landing now can't undo it on screen
+    queue::push(Change::Done {
         list: task.list.clone(),
         id: task.id.clone(),
         done: task.done,
-    };
+    });
 
     drop(tasks);
-    ask(false, Some(change));
+    wake(false);
 }
 
 // adds a task to a list; it shows at once, and google gives it its id after
@@ -236,111 +221,157 @@ pub fn add(list: &str, title: &str, due: Option<i64>) {
         return;
     }
 
-    let local = {
-        let mut added = ADDED.lock().unwrap_or_else(PoisonError::into_inner);
-        *added += 1;
-
-        format!("{LOCAL}{added}")
-    };
+    // the time tells it from every other one waiting, from an earlier run too
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos());
 
     let mut tasks = Tasks::write();
 
-    tasks.tasks.push(Task {
-        id: local.clone(),
+    let task = Task {
+        id: format!("{LOCAL}{nanos}"),
         list: list.to_string(),
         title: title.to_string(),
         due,
         // google puts a new task first in its list
         position: String::new(),
         done: false,
+    };
+
+    queue::push(Change::Add {
+        local: task.id.clone(),
+        list: task.list.clone(),
+        title: task.title.clone(),
+        due,
     });
+
+    tasks.tasks.push(task);
 
     let lists = tasks.lists.clone();
     api::sort(&mut tasks.tasks, &lists);
 
     drop(tasks);
-
-    ask(
-        false,
-        Some(Change::Add {
-            local,
-            list: list.to_string(),
-            title: title.to_string(),
-            due,
-        }),
-    );
+    wake(false);
 }
 
-// sends one change to google; false when it failed, which the next fetch puts right
-fn apply(change: Change) -> bool {
-    let result = match change {
-        Change::Done { list, id, done } => api::set_done(&list, &id, done, now()),
+/*
+ * sends every change waiting. one that can work later stays, and one google
+ * refuses goes, since it would be refused forever. whether all of them are
+ * out of the way, and whether any was refused, which a fetch puts right
+ */
+fn send_waiting() -> (bool, bool) {
+    let (mut all_sent, mut refused) = (true, false);
+
+    if !allowed() {
+        return (all_sent, refused);
+    }
+
+    for change in queue::waiting() {
+        // signing out, or another click on the same task, may have taken it back meanwhile
+        if !queue::holds(&change) {
+            continue;
+        }
+
+        match send(&change) {
+            Ok(()) => queue::settle(&change),
+
+            Err((Failure::Later, what)) => {
+                problem(Some(what));
+                all_sent = false;
+            }
+
+            Err((Failure::Refused, what)) => {
+                eprintln!("yohaku: google refused a task change: {what}");
+                problem(Some(what));
+                queue::settle(&change);
+                refused = true;
+            }
+        }
+    }
+
+    (all_sent, refused)
+}
+
+/*
+ * a new task whose reply was lost on the way is sent again and ends up twice,
+ * since google has no way to tell them apart; better than not at all
+ */
+fn send(change: &Change) -> Result<(), (Failure, &'static str)> {
+    match change {
+        Change::Done { list, id, done } => api::set_done(list, id, *done, utc_now()),
 
         Change::Add {
             local,
             list,
             title,
             due,
-        } => api::add(&list, &title, due, now()).map(|id| {
-            let mut tasks = Tasks::write();
+        } => {
+            let id = api::add(list, title, *due, utc_now())?;
+            let waiting = Tasks::read().tasks.iter().any(|task| task.id == *local);
 
-            if let Some(task) = tasks.tasks.iter_mut().find(|task| task.id == local) {
-                task.id = id;
+            if waiting {
+                let mut tasks = Tasks::write();
+
+                if let Some(task) = tasks.tasks.iter_mut().find(|task| task.id == *local) {
+                    task.id = id;
+                }
             }
-        }),
-    };
 
-    match result {
-        Ok(()) => true,
-        Err(what) => {
-            problem(Some(what));
-            false
+            Ok(())
         }
     }
 }
 
 /*
- * every list and open task. a fetch that lands while changes are still
- * waiting would undo them on screen, so it's dropped and asked for again
- * once they're sent
+ * every list and open task, with the changes still waiting on top, so one
+ * that lands before they are sent doesn't undo them on screen. false when it
+ * failed; with nothing to fetch, or signed out meanwhile, it didn't
  */
-fn fetch() {
+fn fetch() -> bool {
     if !allowed() {
         if Tasks::read().ready {
             Tasks::write().ready = false;
         }
 
-        return;
+        return true;
     }
 
-    let (lists, tasks) = match api::everything(now()) {
+    let account = google::account();
+
+    let (lists, tasks) = match api::everything(utc_now()) {
         Ok(fetched) => fetched,
         Err(what) => {
             problem(Some(what));
-            return;
+            return false;
         }
     };
 
-    {
-        let mut asked = WAKE.0.lock().unwrap_or_else(PoisonError::into_inner);
+    google::while_same(account, || keep(lists, tasks));
 
-        if !asked.changes.is_empty() {
-            asked.fetch = true;
-            return;
-        }
-    }
+    true
+}
 
+fn keep(lists: Vec<List>, tasks: Vec<Task>) {
     problem(None);
     store::save(&lists, &tasks);
 
+    let mut shown = tasks.clone();
+    queue::overlay(&mut shown, &lists);
+
     let current = Tasks::read();
-    let changed = current.lists != lists || current.tasks != tasks || !current.ready;
+    let changed = current.lists != lists || current.tasks != shown || !current.ready;
     drop(current);
 
     if changed {
-        *Tasks::write() = Tasks {
+        let mut current = Tasks::write();
+
+        // again now that nothing can click in between
+        let mut shown = tasks;
+        queue::overlay(&mut shown, &lists);
+
+        *current = Tasks {
             lists,
-            tasks,
+            tasks: shown,
             ready: true,
         };
     }
@@ -353,7 +384,7 @@ pub fn refresh_if_stale() {
         .is_none_or(|age| age >= STALE);
 
     if stale && Tasks::read().ready {
-        ask(true, None);
+        wake(true);
     }
 }
 
@@ -365,11 +396,13 @@ pub fn signed_in() {
         Tasks::write().ready = ready;
     }
 
-    ask(true, None);
+    wake(true);
 }
 
+// what was never sent goes too: it belongs to the account being left
 pub fn sign_out() {
     store::forget();
+    queue::clear();
     problem(None);
 
     *Tasks::write() = Tasks::default();

@@ -2,8 +2,9 @@ use std::sync::PoisonError;
 
 use amane::Service;
 
-use super::{PROBLEM, Tasks, allowed, ask};
-use crate::google::{Credentials, now};
+use super::{PROBLEM, Tasks, allowed, queue, wake};
+use crate::clock::utc_now;
+use crate::google::Credentials;
 
 /*
  * `amane ipc call tasks refresh` fetches now; no argument says whether
@@ -15,7 +16,7 @@ pub fn ipc(arguments: &[String]) -> String {
     drop(Tasks::read());
 
     if arguments.first().map(String::as_str) == Some("refresh") {
-        ask(true, None);
+        wake(true);
 
         return String::from("fetching");
     }
@@ -38,8 +39,14 @@ pub fn ipc(arguments: &[String]) -> String {
     );
     drop(tasks);
 
+    let waiting = queue::waiting().len();
+
+    if waiting > 0 {
+        status.push_str(&format!("\n{waiting} changes waiting to be sent"));
+    }
+
     if let Some((at, problem)) = *PROBLEM.lock().unwrap_or_else(PoisonError::into_inner) {
-        let minutes = (now() - at).max(0) / 60;
+        let minutes = (utc_now() - at).max(0) / 60;
 
         status.push_str(&format!(
             "\nlast fetch or change failed {minutes} min ago: {problem}"

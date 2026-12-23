@@ -12,8 +12,9 @@ use std::time::Duration;
 
 use amane::Service;
 
-use crate::clock;
-use crate::google::{Credentials, now};
+use crate::backoff::Backoff;
+use crate::clock::{self, utc_now};
+use crate::google::{self, Credentials};
 
 pub use ipc::ipc;
 
@@ -70,10 +71,10 @@ impl Service for Calendar {
 
     /*
      * fetches when the saved events are older than the refresh interval, so
-     * a restart doesn't fetch again, then every interval, or straight away
-     * when woken by a sign-in or the dashboard opening. a month the
-     * dashboard asks for is fetched here too, one at a time, since they
-     * share the one wake-up
+     * a restart doesn't fetch again, then every interval, sooner after a
+     * failure, or straight away when woken by a sign-in or the dashboard
+     * opening. a month the dashboard asks for is fetched here too, one at
+     * a time, since they share the one wake-up
      */
     fn listen() {
         let mut asked = Asked {
@@ -83,9 +84,11 @@ impl Service for Calendar {
             month: None,
         };
 
+        let mut backoff = Backoff::default();
+
         loop {
             if asked.main {
-                fetch();
+                backoff.note(fetch());
             }
 
             if let Some((year, month)) = asked.month {
@@ -96,7 +99,7 @@ impl Service for Calendar {
             let waiting = lock.lock().unwrap_or_else(PoisonError::into_inner);
 
             let (mut waiting, timeout) = signal
-                .wait_timeout_while(waiting, REFRESH, |asked| {
+                .wait_timeout_while(waiting, backoff.wait(REFRESH), |asked| {
                     !asked.main && asked.month.is_none()
                 })
                 .unwrap_or_else(PoisonError::into_inner);
@@ -188,14 +191,16 @@ pub fn refresh_if_stale() {
  * the bar's lookups all filter by time, so the wider window doesn't change them.
  * google gives up to 250 events per calendar, oldest first, and nothing here
  * asks for the next page: a calendar busier than that over these five or six
- * weeks would lose its latest events, the ones the bar counts down to
+ * weeks would lose its latest events, the ones the bar counts down to.
+ * false when it failed; being signed out, or signing out meanwhile, is no failure
  */
-fn fetch() {
+fn fetch() -> bool {
     if !Credentials::load().is_some_and(|credentials| credentials.signed_in()) {
-        return;
+        return true;
     }
 
-    let (now, offset) = (now(), clock::read_offset());
+    let account = google::account();
+    let (now, offset) = (utc_now(), clock::read_offset());
 
     let today = (now + offset).div_euclid(time::DAY);
     let (year, month, _) = clock::civil_date(today);
@@ -211,16 +216,28 @@ fn fetch() {
 
         Err(problem) => {
             *PROBLEM.lock().unwrap_or_else(PoisonError::into_inner) = Some((now, problem));
-            return;
+            return false;
         }
     };
 
+    google::while_same(account, || keep(events, (year, month)));
+
+    true
+}
+
+/*
+ * this month was another one if the dashboard browsed to it before it began,
+ * and what was fetched then would hide these events in its grid, so it goes
+ */
+fn keep(events: Vec<Event>, this_month: (i64, i64)) {
     *PROBLEM.lock().unwrap_or_else(PoisonError::into_inner) = None;
 
     store::save_events(&events);
 
     let calendar = Calendar::read();
-    let changed = calendar.events != events || !calendar.signed_in;
+    let changed = calendar.events != events
+        || !calendar.signed_in
+        || calendar.months.contains_key(&this_month);
     drop(calendar);
 
     if changed {
@@ -228,6 +245,7 @@ fn fetch() {
 
         calendar.events = events;
         calendar.signed_in = true;
+        calendar.months.remove(&this_month);
     }
 }
 
@@ -241,15 +259,13 @@ pub fn signed_in() {
 }
 
 fn sign_out() {
-    Credentials::forget();
-    crate::tasks::sign_out();
-    store::forget_events();
+    google::change_account(|| {
+        Credentials::forget();
+        crate::tasks::sign_out();
+        store::forget_events();
 
-    *PROBLEM.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        *PROBLEM.lock().unwrap_or_else(PoisonError::into_inner) = None;
 
-    let mut calendar = Calendar::write();
-
-    calendar.events.clear();
-    calendar.months.clear();
-    calendar.signed_in = false;
+        *Calendar::write() = Calendar::default();
+    });
 }

@@ -8,7 +8,9 @@ use std::time::{Duration, Instant};
 
 use super::credentials::Credentials;
 use super::encode::{base64_url, form, query_value, random};
-use super::http::{jq, post_token, run};
+use super::http::post_token;
+use crate::clock::utc_now;
+use crate::tools::{jq, run};
 
 const AUTH_URL: &str = "https://accounts.google.com/o/oauth2/v2/auth";
 
@@ -127,11 +129,11 @@ pub fn start(client: &Path) -> Result<(), String> {
             client_secret,
             refresh_token,
             access_token,
-            expires: super::now() + lasts,
+            expires: utc_now() + lasts,
             scope,
         };
 
-        if credentials.save() {
+        if super::change_account(|| credentials.save()) {
             super::signed_in();
         }
     });

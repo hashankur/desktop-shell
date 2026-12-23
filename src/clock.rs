@@ -52,12 +52,7 @@ impl Service for Clock {
             self.offset = read_offset();
         }
 
-        let since_epoch = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or(Duration::ZERO)
-            .as_secs() as i64;
-
-        self.local = since_epoch + self.offset;
+        self.local = utc_now() + self.offset;
 
         self.local.div_euclid(60) != minute
     }
@@ -169,6 +164,14 @@ pub fn month_name(month: i64) -> &'static str {
         .and_then(|index| MONTH_NAMES.get(index))
         .copied()
         .unwrap_or_default()
+}
+
+// seconds since 1970; 0 on a clock set before then
+pub fn utc_now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or(Duration::ZERO)
+        .as_secs() as i64
 }
 
 // `date +%z` prints like +0530; anything unreadable counts as utc
