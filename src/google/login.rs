@@ -52,7 +52,7 @@ pub fn start(client: &Path) -> Result<(), String> {
 
     let verifier = random(64).ok_or("can't read /dev/urandom")?;
     let state = random(32).ok_or("can't read /dev/urandom")?;
-    let challenge = challenge(&verifier).ok_or("openssl couldn't hash the pkce verifier")?;
+    let challenge = challenge(&verifier).ok_or("sha256sum couldn't hash the pkce verifier")?;
 
     let redirect = format!("http://127.0.0.1:{port}");
 
@@ -141,9 +141,10 @@ pub fn start(client: &Path) -> Result<(), String> {
 
 // base64url of the verifier's sha-256, which is what S256 sends
 fn challenge(verifier: &str) -> Option<String> {
-    let hex = run("openssl", &["dgst", "-sha256", "-r"], verifier)?;
+    // coreutils, not openssl: the shell's own path has the first and not the second
+    let hex = run("sha256sum", &[], verifier)?;
 
-    // `-r` prints "<hex> *stdin"
+    // prints "<hex>  -"
     let hex = hex.split_whitespace().next()?;
 
     let bytes: Option<Vec<u8>> = (0..hex.len())
