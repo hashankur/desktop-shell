@@ -9,7 +9,7 @@ use amane::{
 use super::handle::Handle;
 use super::icon::icon;
 use super::parts::{label, line, small, spacer, text_button};
-use super::{expand, note};
+use super::{expand, group, note, scroll};
 use crate::history::{self, Saved};
 use crate::hover;
 use crate::text::plain;
@@ -28,9 +28,9 @@ pub struct Note {
 }
 
 /*
- * how many are waiting, then each sender's newest, newest sender first, so
- * a chatty app takes one place instead of the whole column. senders are
- * listed while there is `room` for them, then counted. clear all dismisses
+ * how many are waiting, then each sender's, newest sender first, folded
+ * into one group so a chatty app takes one place instead of the whole
+ * column. a list taller than `room` scrolls under the count. clear all dismisses
  * every one, the ones kept from an earlier run too. none while another
  * daemon holds the notifications, so it never shows a false zero
  */
@@ -87,36 +87,57 @@ pub fn view(theme: &Theme, monitor: &str, width: f32, room: f32) -> Option<Colum
 
     if count == 0 {
         column.push(Box::new(small("nothing new", theme.outline)));
+
+        return Some(Column::new(column).width(width));
     }
 
-    let mut used = line(size::SM) + space::MD;
-    let mut hidden = 0;
+    let mut list: Vec<Box<dyn Widget>> = Vec::new();
+
+    // where the group just opened or folded starts, to bring it to the top
+    let revealing = scroll::revealing();
+    let mut top = None;
+    let mut height = 0.0;
 
     for (who, notes) in group(items) {
-        for (shown, stands_for) in
-            note::entries(&who, &notes, expand::is_open(&who), theme, monitor, width)
-        {
-            let height = match Widget::height(&shown) {
-                Size::Fixed(height) => height,
-                Size::Parent => 0.0,
-            };
+        let entry = if notes.len() > 1 {
+            group::view(&who, &notes, expand::is_open(&who), theme, monitor, width)
+        } else {
+            notes
+                .first()
+                .map(|note| note::single(note, &who, theme, monitor, width))
+        };
 
-            // once one doesn't fit, nothing after it is shown, so the order stays newest first
-            if hidden == 0 && used + space::LG + height <= room {
-                used += space::LG + height;
+        let Some(entry) = entry else {
+            continue;
+        };
 
-                column.push(Box::new(spacer(space::LG)));
-                column.push(Box::new(shown));
-            } else {
-                hidden += stands_for;
-            }
+        if !list.is_empty() {
+            list.push(Box::new(spacer(space::LG)));
+            height += space::LG;
         }
+
+        if revealing.as_deref() == Some(who.as_str()) {
+            top = Some(height);
+        }
+
+        if let Size::Fixed(tall) = Widget::height(&entry) {
+            height += tall;
+        }
+
+        list.push(Box::new(entry));
     }
 
-    if hidden > 0 {
-        column.push(Box::new(spacer(space::LG)));
-        column.push(Box::new(small(format!("{hidden} more"), theme.outline)));
-    }
+    // the count and clear all stay put while the list under them scrolls
+    column.push(Box::new(spacer(space::LG)));
+
+    let above = line(size::SM) + space::MD + space::LG;
+
+    column.push(Box::new(scroll::view(
+        Column::new(list).width(width),
+        width,
+        room - above,
+        top,
+    )));
 
     Some(Column::new(column).width(width))
 }

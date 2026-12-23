@@ -44,6 +44,21 @@ impl Handle {
             Self::Saved(key) => history::dismiss(key),
         }
     }
+
+    // a whole group at once, so the kept copies are written once instead of once each
+    pub fn dismiss_all(handles: &[Self]) {
+        let mut live = Vec::new();
+        let mut kept = Vec::new();
+
+        for handle in handles {
+            match *handle {
+                Self::Live(id) => live.push(id),
+                Self::Saved(key) => kept.push(key),
+            }
+        }
+
+        history::clear(&live, &kept);
+    }
 }
 
 #[cfg(test)]

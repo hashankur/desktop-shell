@@ -112,6 +112,15 @@ pub fn forget(id: u32) {
     remove(|entry| entry.live == Some(id));
 }
 
+// a sender's whole group, live and restored, written to the file once
+pub fn clear(live: &[u32], kept: &[u64]) {
+    for &id in live {
+        Notifications::dismiss(id);
+    }
+
+    remove(|entry| entry.live.is_some_and(|id| live.contains(&id)) || kept.contains(&entry.key));
+}
+
 // everything, live and restored
 pub fn clear_all() {
     Notifications::clear();

@@ -205,6 +205,10 @@ pub mod dash {
     pub const BODY_LINES: usize = 2;
     // unfolded, a body still stops here, so one long message never pushes the rest off the screen
     pub const BODY_LINES_OPEN: usize = 12;
+    // a folded group shows this many of its older summaries under its newest
+    pub const PEEK: usize = 2;
+    // how far the notifications move for one line of a wheel or touchpad
+    pub const SCROLL_LINE: f32 = 24.0;
 }
 
 // settings, top left below where the dashboard starts: the page, its tabs, then its rows

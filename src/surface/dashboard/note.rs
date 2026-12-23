@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use amane::{
     Button, Center, Column, Image, Notifications, Parent, Pointer, Rectangle, Row, Size, Start,
     Widget, children,
@@ -12,103 +14,84 @@ use crate::hover;
 use crate::theme::{Theme, dash, role, size, space, weight};
 
 /*
- * a sender's notifications as the places they take in the column, each with
- * how many notifications it stands for. folded, that is one: the newest,
- * with how many more there are and a way to unfold. unfolded, every one in
- * turn, newest first, with the way to fold again under the first, where it
- * stays on screen however long the rest runs
+ * a notification from a sender with no others: its icon, who and when, then
+ * what every notification shows (see `content`). "clear" takes it alone
  */
-pub fn entries(
-    sender: &str,
-    notes: &[Note],
-    open: bool,
-    theme: &Theme,
-    monitor: &str,
-    width: f32,
-) -> Vec<(Rectangle, usize)> {
-    let count = notes.len();
+pub fn single(note: &Note, sender: &str, theme: &Theme, monitor: &str, width: f32) -> Rectangle {
+    let text_width = text_width(width);
 
-    let toggle = |text: String| {
-        let key = hover::key(monitor, &format!("dash/group/{sender}"));
-        let name = sender.to_string();
+    let mut lines: Vec<Box<dyn Widget>> = vec![Box::new(top(
+        Some(sender),
+        note,
+        theme,
+        monitor,
+        text_width,
+    ))];
 
-        text_button(&text, key, theme, move |_| expand::toggle(&name))
-    };
+    lines.extend(content(note, theme, monitor, text_width));
 
-    let heading = if count > 1 {
-        format!("{sender} · {count}")
-    } else {
-        sender.to_string()
-    };
+    let row = beside_icon(
+        note.icon.as_ref(),
+        Column::new(lines).width(text_width),
+        width,
+    );
 
-    if !open || count < 2 {
-        let foot = (count > 1).then(|| toggle(format!("+{} more from {sender}", count - 1)));
+    clickable(note.handle, monitor, fixed(row, width))
+}
 
-        return notes
-            .first()
-            .map(|note| (view(note, &heading, foot, theme, monitor, width), count))
-            .into_iter()
-            .collect();
-    }
-
-    notes
-        .iter()
-        .enumerate()
-        .map(|(index, note)| {
-            let (who, foot) = if index == 0 {
-                (heading.as_str(), Some(toggle(String::from("show less"))))
-            } else {
-                (sender, None)
-            };
-
-            (view(note, who, foot, theme, monitor, width), 1)
-        })
-        .collect()
+// the text column beside the icon
+pub fn text_width(width: f32) -> f32 {
+    (width - dash::ICON - space::MD).max(0.0)
 }
 
 /*
- * one notification: its icon, who and when, the summary, the body cut after
- * a couple of lines with a way to unfold it, the buttons it asked for, and a foot
- * if the group has one. a click runs its default action and closes the dashboard,
- * or dismisses a kept one; "clear" or a
- * right click dismisses it, and the sender's next one takes its place
+ * who sent it, when, and its own clear. one in a group leaves out who, since
+ * the group's head says it
  */
-fn view(
-    note: &Note,
-    who: &str,
-    foot: Option<Rectangle>,
-    theme: &Theme,
-    monitor: &str,
-    width: f32,
-) -> Rectangle {
+pub fn top(who: Option<&str>, note: &Note, theme: &Theme, monitor: &str, text_width: f32) -> Row {
     let handle = note.handle;
-    let tag = handle.tag();
-    let key = hover::key(monitor, &format!("dash/note/{tag}"));
-    let text_width = (width - dash::ICON - space::MD).max(0.0);
+    let tint = theme.on_surface_variant;
 
     // its own click is the innermost, so it never also opens the notification
     let clear = {
-        let key = hover::key(monitor, &format!("dash/note/{tag}/clear"));
+        let key = hover::key(monitor, &format!("dash/note/{}/clear", handle.tag()));
 
         text_button("clear", key, theme, move |_| handle.dismiss())
     };
 
-    let top = Row::new(children![
-        small(who, theme.on_surface_variant),
+    let mut items: Vec<Box<dyn Widget>> = Vec::new();
+
+    if let Some(who) = who {
+        items.push(Box::new(small(who, tint)));
+    }
+
+    items.push(Box::new(
         Rectangle::new().width(Parent).height(line(size::SM)),
-        small(note.age.as_str(), theme.on_surface_variant),
-        clear
-    ])
-    .gap(space::MD)
-    .width(text_width)
-    .align(Center);
+    ));
+    items.push(Box::new(small(note.age.as_str(), tint)));
+    items.push(Box::new(clear));
+
+    Row::new(items)
+        .gap(space::MD)
+        .width(text_width)
+        .align(Center)
+}
+
+/*
+ * the summary, the body cut after a couple of lines with a way to unfold
+ * it, and the buttons it asked for
+ */
+pub fn content(note: &Note, theme: &Theme, monitor: &str, text_width: f32) -> Vec<Box<dyn Widget>> {
+    let handle = note.handle;
+    let tag = handle.tag();
+    let key = key(handle, monitor);
 
     let summary = role::row(note.summary.as_str())
         .weight(weight::SEMIBOLD)
         .color(hover::mix(&key, theme.on_surface, theme.primary))
         .elide();
 
-    let mut lines: Vec<Box<dyn Widget>> = vec![Box::new(top), Box::new(summary)];
+    let mut lines: Vec<Box<dyn Widget>> = vec![Box::new(summary)];
 
     if !note.body.is_empty() {
         let open = expand::is_note_open(handle);
@@ -132,38 +115,55 @@ fn view(
         lines.push(Box::new(actions(note, theme, monitor)));
     }
 
-    // the foot's own click is the innermost, so it never also opens the notification
-    if let Some(foot) = foot {
-        lines.push(Box::new(foot));
-    }
+    lines
+}
 
-    let icon = Rectangle::new().width(dash::ICON).height(dash::ICON);
-
-    let icon = match &note.icon {
-        Some(path) => icon.fill(Image::contain(path.clone())),
-        None => icon,
-    };
-
-    let row = Row::new(children![icon, Column::new(lines).width(text_width)])
-        .width(width)
-        .gap(space::MD)
-        .align(Start);
-
-    let height = match Widget::height(&row) {
-        Size::Fixed(height) => height,
-        Size::Parent => 0.0,
-    };
+/*
+ * a click runs its default action and closes the dashboard, or dismisses a
+ * kept one; a right click dismisses it. the summary brightens under the pointer
+ */
+pub fn clickable(handle: Handle, monitor: &str, child: impl Widget + 'static) -> Rectangle {
+    let key = key(handle, monitor);
 
     Rectangle::new()
-        .width(width)
-        .height(height)
+        .width(Widget::width(&child))
+        .height(Widget::height(&child))
         .cursor(Pointer)
         .on_hover(move |inside| hover::set(&key, inside))
         .on_click(move |button| match button {
             Button::Left => handle.click(),
             Button::Right | Button::Middle => handle.dismiss(),
         })
-        .child(row)
+        .child(child)
+}
+
+// the icon, or the space it would take, then the text
+pub fn beside_icon(icon: Option<&PathBuf>, text: Column, width: f32) -> Row {
+    let place = Rectangle::new().width(dash::ICON).height(dash::ICON);
+
+    let place = match icon {
+        Some(path) => place.fill(Image::contain(path.clone())),
+        None => place,
+    };
+
+    Row::new(children![place, text])
+        .width(width)
+        .gap(space::MD)
+        .align(Start)
+}
+
+// a row in a box its own height, so the list can measure it
+pub fn fixed(row: Row, width: f32) -> Rectangle {
+    let height = match Widget::height(&row) {
+        Size::Fixed(height) => height,
+        Size::Parent => 0.0,
+    };
+
+    Rectangle::new().width(width).height(height).child(row)
+}
+
+fn key(handle: Handle, monitor: &str) -> String {
+    hover::key(monitor, &format!("dash/note/{}", handle.tag()))
 }
 
 // the buttons a notification asks for, as small text that turns primary under the pointer

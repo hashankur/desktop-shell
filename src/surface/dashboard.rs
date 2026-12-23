@@ -3,6 +3,7 @@ mod body;
 mod browse;
 mod calendar;
 mod expand;
+mod group;
 mod handle;
 mod icon;
 mod month;
@@ -10,6 +11,7 @@ mod note;
 mod notes;
 mod parts;
 mod playing;
+mod scroll;
 mod task;
 
 use amane::{
@@ -26,6 +28,7 @@ pub fn refresh() {
     crate::tasks::refresh_if_stale();
     browse::reset();
     expand::reset();
+    scroll::reset();
 }
 
 pub fn key(key: Key) {
