@@ -107,9 +107,9 @@ fn progress(position: Duration, length: Duration, width: f32, theme: &Theme) -> 
 
 fn times(position: Duration, length: Duration, width: f32, theme: &Theme) -> Row {
     Row::new(children![
-        small(clock(position), theme.on_surface_variant),
+        role::figure(clock(position)).color(theme.on_surface_variant),
         Rectangle::new().width(Parent).height(line(size::SM)),
-        small(clock(length), theme.on_surface_variant)
+        role::figure(clock(length)).color(theme.on_surface_variant)
     ])
     .width(width)
     .align(Center)

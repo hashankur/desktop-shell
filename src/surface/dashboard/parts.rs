@@ -10,7 +10,7 @@ pub fn spacer(height: f32) -> Rectangle {
     Rectangle::new().width(Parent).height(height)
 }
 
-// times, ages and the like, in the small mono size
+// ages, counts and the like, in the small label size
 pub fn small(text: impl Into<String>, color: Color) -> Text {
     role::label(text).color(color)
 }

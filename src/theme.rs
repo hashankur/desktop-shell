@@ -24,8 +24,8 @@ pub use scale::{LEADING_DISPLAY, line, size, weight};
 pub const SCRIM_OPACITY: f32 = 0.60;
 
 // names, titles and the bar's numbers
-pub const SANS: &str = "Outfit";
-// the small labels: units after a value, and other small text
+pub const SANS: &str = "Figtree";
+// code, and numbers that need one width per digit
 pub const MONO: &str = "Iosevka";
 
 // how surfaces come and go, in seconds and pixels
@@ -101,12 +101,11 @@ pub mod space {
 pub mod lock {
     use super::size;
 
-    // the fonts' vertical metrics per em (outfit, iosevka), read from their tables, to line
+    // the sans's vertical metrics per em (figtree), read from its tables, to line
     // the lock clock up by its ink: a text box runs from its ascent to its descent
-    const SANS_ASCENT: f32 = 1.0;
-    const SANS_DESCENT: f32 = 0.26;
-    const SANS_CAP: f32 = 0.676;
-    const MONO_DESCENT: f32 = 0.285;
+    const SANS_ASCENT: f32 = 0.95;
+    const SANS_DESCENT: f32 = 0.25;
+    const SANS_CAP: f32 = 0.7;
 
     // the empty room above the time's digits, which the clock is pulled up by
     pub fn above_digits() -> f32 {
@@ -116,7 +115,7 @@ pub mod lock {
     // how far the am/pm rises: aligned by their bottom edges, its baseline sits below the time's
     // because the big text has far more room under its baseline
     pub fn period_lift() -> f32 {
-        SANS_DESCENT * size::CLOCK - MONO_DESCENT * size::XL
+        SANS_DESCENT * (size::CLOCK - size::XL)
     }
 
     // how far the date rises, so it is measured from the time's baseline, not its bottom edge

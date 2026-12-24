@@ -67,7 +67,7 @@ fn main() {
     drop(Apps::read());
 
     App::new()
-        .font(theme::MONO)
+        .font(theme::SANS)
         .window_per_monitor(wallpaper::view)
         .window_per_monitor(bar::view)
         .window_per_monitor(toast::view)

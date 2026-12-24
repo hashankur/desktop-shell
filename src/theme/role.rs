@@ -12,14 +12,19 @@ fn set(text: impl Into<String>, font: &str, size: f32, weight: Weight) -> Text {
     Text::new(text).font(font).size(size).weight(weight)
 }
 
-// what a value is, in the small mono: a unit, a hint, a time, a meta line
+// small words around a value: a label, a hint, a meta line
 pub fn label(text: impl Into<String>) -> Text {
-    set(text, MONO, size::SM, weight::MEDIUM)
+    set(text, SANS, size::SM, weight::MEDIUM)
 }
 
-// the smallest mono, only for a unit after a bar value
+// the smallest text, only for a unit after a bar value
 pub fn unit(text: impl Into<String>) -> Text {
-    set(text, MONO, size::XS, weight::MEDIUM)
+    set(text, SANS, size::XS, weight::MEDIUM)
+}
+
+// numbers that change in place or line up in a column, in the mono so they don't shift
+pub fn figure(text: impl Into<String>) -> Text {
+    set(text, MONO, size::SM, weight::MEDIUM)
 }
 
 // small text in the sans: the bar's values and titles
