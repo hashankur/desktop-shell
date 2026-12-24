@@ -171,6 +171,8 @@ pub fn view(theme: &Theme, monitor: &Monitor) -> Rectangle {
         hints,
         pick: copy,
         long_query: false,
+        aligned: false,
+        completion: None,
         beside: preview::beside(
             theme,
             clip.as_ref(),

@@ -1,3 +1,4 @@
+mod query;
 mod view;
 
 use amane::{Key, Service};
@@ -130,6 +131,13 @@ pub fn picked(groups: Vec<Group>) -> Option<Entry> {
         .into_iter()
         .flat_map(|group| group.entries)
         .nth(selected)
+}
+
+// the chosen row, without taking the groups
+pub fn chosen(groups: &[Group]) -> Option<&Entry> {
+    let selected = selected();
+
+    groups.iter().flat_map(|group| &group.entries).nth(selected)
 }
 
 // which row is chosen, counted down through every group

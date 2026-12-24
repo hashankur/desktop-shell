@@ -114,38 +114,79 @@ fn commanding(query: &str) -> bool {
     query.starts_with(commands::PREFIX)
 }
 
+// a query that is writing a task, not looking for something
+fn tasking(query: &str) -> bool {
+    query
+        .strip_prefix(commands::PREFIX)
+        .is_some_and(|command| task::words(command).is_some())
+}
+
+// what would finish the typed name, or command, as the chosen row's
+fn completion(query: &str, groups: &[Group]) -> Option<String> {
+    if tasking(query) {
+        return None;
+    }
+
+    let typed = query
+        .strip_prefix(commands::PREFIX)
+        .map_or(query, str::trim_start);
+
+    if typed.is_empty() {
+        return None;
+    }
+
+    let entry = list::chosen(groups)?;
+
+    search::rest(typed, &entry.name).map(str::to_string)
+}
+
 pub fn view(theme: &Theme, monitor: &Monitor) -> Rectangle {
     let query = list::query();
 
-    let tasking = query
-        .strip_prefix(commands::PREFIX)
-        .is_some_and(|command| task::words(command).is_some());
+    let found = groups(&query);
+    let completion = completion(&query, &found);
 
-    let spec = if tasking {
+    let mut hints = if commanding(&query) {
+        vec!["↵ run", "esc close"]
+    } else {
+        vec!["↵ open", "> commands", "tab clipboard", "esc close"]
+    };
+
+    if completion.is_some() {
+        hints.insert(1, "→ complete");
+    }
+
+    let spec = if tasking(&query) {
         Spec {
             placeholder: "task",
-            groups: groups(&query),
+            groups: found,
             hints: &["↵ add or tick", "end with a date: sat, 20 nov", "esc close"],
             pick: commands::run,
             long_query: true,
+            aligned: false,
+            completion,
             beside: None,
         }
     } else if commanding(&query) {
         Spec {
             placeholder: "apps",
-            groups: groups(&query),
-            hints: &["↵ run", "esc close"],
+            groups: found,
+            hints: &hints,
             pick: commands::run,
             long_query: false,
+            aligned: true,
+            completion,
             beside: None,
         }
     } else {
         Spec {
             placeholder: "apps",
-            groups: groups(&query),
-            hints: &["↵ open", "> commands", "tab clipboard", "esc close"],
+            groups: found,
+            hints: &hints,
             pick: launch,
             long_query: false,
+            aligned: true,
+            completion,
             beside: None,
         }
     };
@@ -165,6 +206,17 @@ fn launch(name: &str) {
 }
 
 pub fn key(key: Key) {
+    // right takes the completion into the query
+    if key == Key::Right {
+        let query = list::query();
+
+        if let Some(rest) = completion(&query, &groups(&query)) {
+            list::set_query(&format!("{query}{rest}"));
+        }
+
+        return;
+    }
+
     match list::handle(key, |query| list::count(&groups(query))) {
         Outcome::Enter => {
             let query = list::query();

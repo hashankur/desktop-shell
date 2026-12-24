@@ -261,14 +261,20 @@ pub mod shot {
 pub mod list {
     // rows the list reserves room for, so the query above it never moves
     pub const ROWS: f32 = 10.0;
-    // the query keeps its last characters when it outgrows the column
+    // the grid columns the list takes, and when its notes have a column of their own
+    pub const COLUMNS: u32 = 4;
+    pub const WIDE_COLUMNS: u32 = 6;
+    // the names' share of a wide list; the notes start on the next column
+    pub const NAME_COLUMNS: u32 = 2;
+    // the query keeps its last characters when it outgrows the list
     pub const QUERY_CHARS: usize = 12;
+    pub const WIDE_QUERY_CHARS: usize = 18;
     // a query typed as a sentence, like a task's title, sits at a smaller step so more of it shows
     pub const LONG_QUERY_CHARS: usize = 34;
     // a row's right-hand description is cut to this many characters
     pub const DESCRIPTION_CHARS: usize = 24;
-    // the caret is a still, thin bar of this share of the query's size
-    pub const CARET_WIDTH: f32 = 0.08;
+    // the caret is a still, thin bar, as tall as this share of the query's size
+    pub const CARET_WIDTH: f32 = 2.0;
     pub const CARET_HEIGHT: f32 = 0.9;
 }
 
