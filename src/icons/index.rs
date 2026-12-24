@@ -3,6 +3,8 @@ use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::theme::config_folder;
+
 // MoreWaita first, Adwaita for what it lacks, hicolor for what apps ship themselves
 const THEMES: [&str; 3] = ["MoreWaita", "Adwaita", "hicolor"];
 
@@ -42,26 +44,34 @@ pub fn index_symbolic() -> HashMap<String, PathBuf> {
 
     let dirs = data_dirs();
 
+    // yohaku's own, drawn for apps that ship no symbolic icon
+    add_symbolic(&mut index, &config_folder().join("assets/icons"));
+
     // earlier themes and earlier dirs win, so only fill names not seen yet
     for theme in THEMES {
         for dir in &dirs {
             for folder in THEME_FOLDERS {
-                walk(&dir.join("icons").join(theme).join(folder), &mut |path| {
-                    let Some(file) = path.file_name().and_then(|file| file.to_str()) else {
-                        return;
-                    };
-
-                    if let Some(name) = file.strip_suffix(SUFFIX) {
-                        index
-                            .entry(name.to_string())
-                            .or_insert_with(|| path.to_path_buf());
-                    }
-                });
+                add_symbolic(&mut index, &dir.join("icons").join(theme).join(folder));
             }
         }
     }
 
     index
+}
+
+// every symbolic svg under a folder, by name, keeping the ones already found
+fn add_symbolic(index: &mut HashMap<String, PathBuf>, folder: &Path) {
+    walk(folder, &mut |path| {
+        let Some(file) = path.file_name().and_then(|file| file.to_str()) else {
+            return;
+        };
+
+        if let Some(name) = file.strip_suffix(SUFFIX) {
+            index
+                .entry(name.to_string())
+                .or_insert_with(|| path.to_path_buf());
+        }
+    });
 }
 
 /*
