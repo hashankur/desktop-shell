@@ -11,7 +11,7 @@ pub mod size {
     pub const XS: f32 = 12.0;
     // labels, hints, meta lines, and the bar's text
     pub const SM: f32 = 14.0;
-    // running text: a notification's body, the agenda, the month's numbers, the bar's time
+    // running text: a notification's body, the agenda, the month's numbers
     pub const BASE: f32 = 16.0;
     // a line of a list, an osd label, a notification's summary
     pub const MD: f32 = 18.0;

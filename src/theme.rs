@@ -296,7 +296,7 @@ pub mod bar {
     // between the time and its date
     pub const DATE_GAP: f32 = 12.0;
     // symbolic icons next to text
-    pub const ICON: f32 = 16.0;
+    pub const ICON: f32 = 14.0;
     // the stats and battery rings
     pub const RING: f32 = 14.0;
     pub const RING_STROKE: f32 = 2.0;
