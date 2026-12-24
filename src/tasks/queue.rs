@@ -15,6 +15,11 @@ pub enum Change {
         id: String,
         done: bool,
     },
+    Due {
+        list: String,
+        id: String,
+        due: i64,
+    },
     Add {
         local: String,
         list: String,
@@ -84,10 +89,18 @@ pub fn clear() {
     });
 }
 
-// only the last tick of a task matters, so it takes the place of an earlier one
+// only the last tick of a task matters, and its last date, so each takes the place of an earlier one
 fn merge(waiting: &mut Vec<Change>, change: Change) {
-    if let Change::Done { id, .. } = &change {
-        waiting.retain(|kept| !matches!(kept, Change::Done { id: other, .. } if other == id));
+    match &change {
+        Change::Done { id, .. } => {
+            waiting.retain(|kept| !matches!(kept, Change::Done { id: other, .. } if other == id));
+        }
+
+        Change::Due { id, .. } => {
+            waiting.retain(|kept| !matches!(kept, Change::Due { id: other, .. } if other == id));
+        }
+
+        Change::Add { .. } => {}
     }
 
     waiting.push(change);
@@ -105,6 +118,12 @@ fn apply(tasks: &mut Vec<Task>, waiting: &[Change]) {
             Change::Done { id, done, .. } => {
                 if let Some(task) = tasks.iter_mut().find(|task| task.id == *id) {
                     task.done = *done;
+                }
+            }
+
+            Change::Due { id, due, .. } => {
+                if let Some(task) = tasks.iter_mut().find(|task| task.id == *id) {
+                    task.due = Some(*due);
                 }
             }
 
@@ -127,8 +146,8 @@ fn apply(tasks: &mut Vec<Task>, waiting: &[Change]) {
 }
 
 /*
- * one per line, tab separated: "done", 1 or 0, list, id; or "add", its id
- * here, list, due day (empty for none), title
+ * one per line, tab separated: "done", 1 or 0, list, id; "due", day, list,
+ * id; or "add", its id here, list, due day (empty for none), title
  */
 fn encode(waiting: &[Change]) -> String {
     waiting
@@ -141,6 +160,10 @@ fn encode(waiting: &[Change]) -> String {
                     clean(list),
                     clean(id)
                 )
+            }
+
+            Change::Due { list, id, due } => {
+                format!("due\t{due}\t{}\t{}\n", clean(list), clean(id))
             }
 
             Change::Add {
@@ -170,6 +193,12 @@ fn decode(text: &str) -> Vec<Change> {
                     done: *done == "1",
                 }),
 
+                ["due", due, list, id] => Some(Change::Due {
+                    list: list.to_string(),
+                    id: id.to_string(),
+                    due: due.parse().ok()?,
+                }),
+
                 ["add", local, list, due, title] => Some(Change::Add {
                     local: local.to_string(),
                     list: list.to_string(),
@@ -192,6 +221,14 @@ mod tests {
             list: String::from("main"),
             id: id.to_string(),
             done,
+        }
+    }
+
+    fn moved(id: &str, due: i64) -> Change {
+        Change::Due {
+            list: String::from("main"),
+            id: id.to_string(),
+            due,
         }
     }
 
@@ -220,12 +257,13 @@ mod tests {
         let waiting = [
             tick("a", true),
             tick("b", false),
+            moved("a", 20_446),
             added("buy milk", Some(20_445)),
             added("someday", None),
         ];
 
         assert_eq!(decode(&encode(&waiting)), waiting);
-        assert_eq!(decode("done\t1\nnonsense\n\n"), []);
+        assert_eq!(decode("done\t1\nnonsense\ndue\tsoon\tmain\ta\n\n"), []);
     }
 
     #[test]
@@ -238,6 +276,26 @@ mod tests {
             waiting,
             [added("milk", None), tick("b", true), tick("a", false)]
         );
+    }
+
+    #[test]
+    fn the_last_date_of_a_task_replaces_the_one_before_and_leaves_its_tick() {
+        let mut waiting = vec![moved("a", 10), tick("a", true), moved("b", 10)];
+
+        merge(&mut waiting, moved("a", 11));
+
+        assert_eq!(waiting, [tick("a", true), moved("b", 10), moved("a", 11)]);
+    }
+
+    #[test]
+    fn a_moved_task_shows_its_new_date() {
+        let mut tasks = vec![task("a"), task("b")];
+
+        apply(&mut tasks, &[moved("a", 11), moved("gone", 11)]);
+
+        let due: Vec<Option<i64>> = tasks.iter().map(|task| task.due).collect();
+
+        assert_eq!(due, [Some(11), None]);
     }
 
     #[test]

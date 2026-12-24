@@ -32,8 +32,10 @@ pub struct Event {
     pub end: i64,
     pub all_day: bool,
     pub title: String,
-    // google's ical uid, the same on every calendar an invite reached
+    // google's ical uid, the same on every calendar an invite reached and every day of a repeat
     pub uid: String,
+    // its page in google calendar; empty for one saved before this was kept
+    pub link: String,
 }
 
 /*
@@ -116,6 +118,11 @@ impl Service for Calendar {
 impl Calendar {
     pub fn events(&self) -> &[Event] {
         &self.events
+    }
+
+    // whether a browsed month's own events have come in
+    pub fn has_month(&self, year: i64, month: i64) -> bool {
+        self.months.contains_key(&(year, month))
     }
 
     // the events to show for a month: a browsed month's own, or the main ones for this month

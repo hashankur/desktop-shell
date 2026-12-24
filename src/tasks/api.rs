@@ -177,13 +177,24 @@ fn parse_line(line: &str, list: &str) -> Option<Task> {
  * which is what google's apps send
  */
 pub fn set_done(list: &str, id: &str, done: bool, now: i64) -> Result<(), (Failure, &'static str)> {
-    let token = access_token(now).ok_or((Failure::Later, "couldn't renew the access token"))?;
-
     let body = if done {
         r#"{"status":"completed"}"#
     } else {
         r#"{"status":"needsAction","completed":null}"#
     };
+
+    patch(list, id, body, now)
+}
+
+// moves a task to another day
+pub fn set_due(list: &str, id: &str, due: i64, now: i64) -> Result<(), (Failure, &'static str)> {
+    let body = format!(r#"{{"due":"{}"}}"#, due::format(due));
+
+    patch(list, id, &body, now)
+}
+
+fn patch(list: &str, id: &str, body: &str, now: i64) -> Result<(), (Failure, &'static str)> {
+    let token = access_token(now).ok_or((Failure::Later, "couldn't renew the access token"))?;
 
     let url = format!("{API}/lists/{}/tasks/{}", percent(list), percent(id));
 

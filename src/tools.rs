@@ -4,6 +4,24 @@ use std::thread;
 
 // the outside programs the services lean on: text in on stdin, text out
 
+// a web page in the user's browser
+pub fn open(url: &str) {
+    let opened = Command::new("xdg-open")
+        .arg(url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+
+    match opened {
+        // a finished child that nobody waits for stays behind as a zombie
+        Ok(mut browser) => {
+            thread::spawn(move || browser.wait());
+        }
+        Err(error) => eprintln!("yohaku: can't open the browser: {error}"),
+    }
+}
+
 // jq -r with the text on stdin
 pub fn jq(filter: &str, input: &str) -> Option<String> {
     run("jq", &["-r", filter], input)

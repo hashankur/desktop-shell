@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use super::Event;
 use super::agenda::{WEEKDAYS, clock_time};
 use super::time::DAY;
@@ -8,8 +10,11 @@ use crate::clock::{civil_date, days_from_civil};
  * Clock::days, so a day is the same number in the grid and in the list
  */
 
-// six weeks, so the month's grid is the same height whichever month it shows
+// the six weeks any month fits in, which is what is fetched for one
 pub const GRID_DAYS: i64 = 42;
+
+// something back within this many days is routine: daily, weekly, every other week
+const ROUTINE: i64 = 14;
 
 // 0 is monday; 1970-01-01 was a thursday
 pub fn weekday(day: i64) -> i64 {
@@ -21,6 +26,14 @@ pub fn grid_start(year: i64, month: i64) -> i64 {
     let first = days_from_civil(year, month, 1);
 
     first - weekday(first)
+}
+
+// how many weeks of its grid a month reaches into; the ones after are wholly the next month's
+pub fn grid_weeks(year: i64, month: i64) -> i64 {
+    let (next_year, next_month) = shift_month(year, month, 1);
+    let end = days_from_civil(next_year, next_month, 1);
+
+    (end - grid_start(year, month) + 6) / 7
 }
 
 // the month `by` months from another, across the turn of a year either way
@@ -64,14 +77,49 @@ pub fn upcoming(
         .collect()
 }
 
+// what a day has on, apart by whether it is routine, which the month's dots show quieter
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Count {
+    pub once: usize,
+    pub routine: usize,
+}
+
+/*
+ * the uids that come back within a fortnight. google gives every day of a
+ * repeat the same uid, so what it repeats by is never asked for; one that
+ * comes back monthly or yearly is worth as much notice as one that doesn't
+ */
+fn routine(events: &[Event], offset: i64) -> Vec<&str> {
+    let mut starts: HashMap<&str, Vec<i64>> = HashMap::new();
+
+    for event in events.iter().filter(|event| !event.uid.is_empty()) {
+        starts
+            .entry(&event.uid)
+            .or_default()
+            .push((event.start + offset).div_euclid(DAY));
+    }
+
+    starts
+        .into_iter()
+        .filter_map(|(uid, mut days)| {
+            days.sort_unstable();
+
+            days.windows(2)
+                .any(|pair| matches!(pair, [a, b] if b - a <= ROUTINE))
+                .then_some(uid)
+        })
+        .collect()
+}
+
 /*
  * how many events touch each of `count` days from `first`, for the dots
  * under the month's numbers. one that runs over several days counts on
  * each; its end is exclusive, so a thing that ends at midnight isn't on
  * the next day
  */
-pub fn per_day(events: &[Event], first: i64, count: i64, offset: i64) -> Vec<usize> {
-    let mut counts = vec![0; count.max(0) as usize];
+pub fn per_day(events: &[Event], first: i64, count: i64, offset: i64) -> Vec<Count> {
+    let routine = routine(events, offset);
+    let mut counts = vec![Count::default(); count.max(0) as usize];
 
     for event in events {
         let from = (event.start + offset).div_euclid(DAY);
@@ -79,7 +127,11 @@ pub fn per_day(events: &[Event], first: i64, count: i64, offset: i64) -> Vec<usi
 
         for day in from.max(first)..=to.min(first + count - 1) {
             if let Some(slot) = counts.get_mut((day - first) as usize) {
-                *slot += 1;
+                if routine.contains(&event.uid.as_str()) {
+                    slot.routine += 1;
+                } else {
+                    slot.once += 1;
+                }
             }
         }
     }
@@ -134,6 +186,15 @@ pub fn heading(day: i64, today: i64) -> String {
     }
 }
 
+// the same for a day that may have gone by: "yesterday" too, then "tue 22"
+pub fn past_heading(day: i64, today: i64) -> String {
+    if today - day == 1 {
+        return String::from("yesterday");
+    }
+
+    heading(day, today)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,6 +215,7 @@ mod tests {
             all_day: false,
             title: title.to_string(),
             uid: title.to_string(),
+            link: String::new(),
         }
     }
 
@@ -164,6 +226,7 @@ mod tests {
             all_day: true,
             title: title.to_string(),
             uid: title.to_string(),
+            link: String::new(),
         }
     }
 
@@ -174,6 +237,16 @@ mod tests {
         // june 2026 starts on a monday, which is the grid's first day
         assert_eq!(grid_start(2026, 6), day(2026, 6, 1));
         assert_eq!(weekday(grid_start(2027, 1)), 0);
+    }
+
+    #[test]
+    fn a_grid_ends_with_the_months_last_week() {
+        // tuesday the 1st to thursday the 31st
+        assert_eq!(grid_weeks(2026, 12), 5);
+        // sunday the 1st to monday the 30th
+        assert_eq!(grid_weeks(2026, 11), 6);
+        // four weeks exactly, monday to sunday
+        assert_eq!(grid_weeks(2027, 2), 4);
     }
 
     #[test]
@@ -196,7 +269,43 @@ mod tests {
             timed("evening", today + 3, 22.0, 120),
         ];
 
-        assert_eq!(per_day(&events, today - 1, 6, OFFSET), [1, 3, 1, 1, 1, 0]);
+        let counts: Vec<usize> = per_day(&events, today - 1, 6, OFFSET)
+            .iter()
+            .map(|count| count.once)
+            .collect();
+
+        assert_eq!(counts, [1, 3, 1, 1, 1, 0]);
+    }
+
+    #[test]
+    fn tells_routine_from_what_comes_once() {
+        let today = day(2026, 11, 12);
+        let events = [
+            timed("standup", today, 9.5, 30),
+            timed("standup", today + 1, 9.5, 30),
+            timed("retro", today, 15.0, 60),
+            timed("retro", today + 14, 15.0, 60),
+            timed("rent", today, 8.0, 10),
+            timed("rent", today + 30, 8.0, 10),
+            timed("dentist", today, 11.0, 30),
+        ];
+
+        let counts = per_day(&events, today, 31, OFFSET);
+
+        assert_eq!(
+            counts[0],
+            Count {
+                once: 2,
+                routine: 2
+            }
+        );
+        assert_eq!(
+            counts[30],
+            Count {
+                once: 1,
+                routine: 0
+            }
+        );
     }
 
     #[test]

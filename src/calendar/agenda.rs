@@ -69,6 +69,20 @@ pub fn next(events: &[Event], now: i64, offset: i64) -> Option<&Event> {
         .or(this_week)
 }
 
+/*
+ * the event the dashboard's agenda counts down to: the timed one going on
+ * now, else the next one within the week. unlike the bar's it never is an
+ * all-day one, which has no hour to count down to and is listed anyway
+ */
+pub fn next_timed(events: &[Event], now: i64, offset: i64) -> Option<&Event> {
+    let horizon = midnight(now, offset) + (AHEAD + 1) * DAY;
+
+    events
+        .iter()
+        .filter(|event| !event.all_day && event.end > now && event.start < horizon)
+        .min_by_key(|event| event.start)
+}
+
 // the other events today that aren't over yet, beside the one the bar shows
 pub fn others_today(events: &[Event], shown: &Event, now: i64, offset: i64) -> usize {
     today(events, now, offset)
@@ -152,7 +166,7 @@ pub fn duration(minutes: i64) -> String {
 }
 
 // "09:30", in local time
-pub(super) fn clock_time(utc: i64, offset: i64) -> String {
+pub fn clock_time(utc: i64, offset: i64) -> String {
     let seconds = (utc + offset).rem_euclid(DAY);
 
     format!("{:02}:{:02}", seconds / 3600, seconds % 3600 / 60)
@@ -176,6 +190,7 @@ mod tests {
             all_day: false,
             title: title.to_string(),
             uid: title.to_string(),
+            link: String::new(),
         }
     }
 
@@ -186,6 +201,7 @@ mod tests {
             all_day: true,
             title: title.to_string(),
             uid: title.to_string(),
+            link: String::new(),
         }
     }
 
@@ -217,6 +233,27 @@ mod tests {
             next(&events, NOW, OFFSET).map(|e| e.title.as_str()),
             Some("holiday")
         );
+    }
+
+    #[test]
+    fn the_agenda_counts_down_to_a_timed_one_past_a_holiday() {
+        let title =
+            |events: &[Event]| next_timed(events, NOW, OFFSET).map(|event| event.title.clone());
+
+        let holiday = all_day("holiday", 0);
+        let dentist = timed("dentist", 24.0 + 9.0, 30);
+        let review = timed("review", 9.5, 60);
+
+        assert_eq!(
+            title(&[holiday.clone(), dentist.clone()]).as_deref(),
+            Some("dentist")
+        );
+        assert_eq!(
+            title(&[holiday.clone(), dentist, review]).as_deref(),
+            Some("review")
+        );
+        assert_eq!(title(&[holiday, timed("done", 8.0, 60)]), None);
+        assert_eq!(title(&[timed("far", 24.0 * 8.0 + 9.0, 60)]), None);
     }
 
     #[test]

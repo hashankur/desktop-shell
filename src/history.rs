@@ -1,6 +1,7 @@
 mod store;
 
 use std::fs;
+use std::mem;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::thread;
@@ -48,6 +49,9 @@ pub struct History {
     // oldest first
     entries: Vec<Saved>,
     next: u64,
+
+    // what the last clear took, until the next one or until the dashboard opens again
+    cleared: Vec<Saved>,
 }
 
 impl Service for History {
@@ -71,7 +75,11 @@ impl Service for History {
 
         let next = entries.len() as u64 + 1;
 
-        Self { entries, next }
+        Self {
+            entries,
+            next,
+            cleared: Vec::new(),
+        }
     }
 
     fn listen() {
@@ -102,18 +110,11 @@ pub fn restored_count() -> usize {
         .count()
 }
 
-// a restored one dismissed
-pub fn dismiss(key: u64) {
-    remove(|entry| entry.key == key);
-}
-
-// a live one dismissed, so a restart right after doesn't bring it back
-pub fn forget(id: u32) {
-    remove(|entry| entry.live == Some(id));
-}
-
-// a sender's whole group, live and restored, written to the file once
+// some of them, live and restored, written to the file once
 pub fn clear(live: &[u32], kept: &[u64]) {
+    // one that came since the last look is copied first, so it can be brought back too
+    sync();
+
     for &id in live {
         Notifications::dismiss(id);
     }
@@ -123,9 +124,42 @@ pub fn clear(live: &[u32], kept: &[u64]) {
 
 // everything, live and restored
 pub fn clear_all() {
+    sync();
     Notifications::clear();
 
     remove(|_| true);
+}
+
+// how many the last clear took, while they can still be brought back
+pub fn cleared_count() -> usize {
+    History::read().cleared.len()
+}
+
+/*
+ * brings back what the last clear took. their senders were told they're
+ * gone, so they come back the way ones from an earlier run do: to read, with
+ * no buttons
+ */
+pub fn undo() {
+    if cleared_count() == 0 {
+        return;
+    }
+
+    {
+        let mut history = History::write();
+        let cleared = mem::take(&mut history.cleared);
+
+        bring_back(&mut history.entries, cleared);
+    }
+
+    save();
+}
+
+// the last clear is for good once the dashboard opens again
+pub fn forget_cleared() {
+    if cleared_count() > 0 {
+        History::write().cleared.clear();
+    }
 }
 
 fn remove(gone: impl Fn(&Saved) -> bool) {
@@ -133,9 +167,32 @@ fn remove(gone: impl Fn(&Saved) -> bool) {
         return;
     }
 
-    History::write().entries.retain(|entry| !gone(entry));
+    {
+        let mut history = History::write();
+
+        let (cleared, left) = mem::take(&mut history.entries).into_iter().partition(&gone);
+
+        history.entries = left;
+        history.cleared = cleared;
+    }
 
     save();
+}
+
+// back among the others by when they came, oldest first
+fn bring_back(entries: &mut Vec<Saved>, cleared: Vec<Saved>) {
+    entries.extend(cleared.into_iter().map(|mut entry| {
+        entry.live = None;
+
+        // Amane deletes the avatar it saved once its notification closes
+        if !entry.image.is_empty() && !exists(&entry.image) {
+            entry.image.clear();
+        }
+
+        entry
+    }));
+
+    entries.sort_by_key(|entry| entry.received);
 }
 
 // compares before writing: a write redraws every window that reads the service
@@ -170,7 +227,7 @@ fn sync() {
     // done again on the real list, in case a dismiss came in since it was copied
     {
         let mut history = History::write();
-        let History { entries, next } = &mut *history;
+        let History { entries, next, .. } = &mut *history;
 
         mirror(entries, next, &seen, now);
     }
@@ -344,6 +401,31 @@ mod tests {
 
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].live, Some(7));
+    }
+
+    #[test]
+    fn cleared_ones_come_back_in_order_without_their_sender() {
+        let now = SystemTime::now();
+        let ago = |seconds| now - Duration::from_secs(seconds);
+
+        let mut entries = vec![note(Some(2), "middle", ago(20))];
+
+        bring_back(
+            &mut entries,
+            vec![
+                note(None, "oldest", ago(30)),
+                Saved {
+                    image: String::from("/nowhere/avatar.png"),
+                    ..note(Some(3), "newest", ago(10))
+                },
+            ],
+        );
+
+        let order: Vec<&str> = entries.iter().map(|entry| entry.summary.as_str()).collect();
+
+        assert_eq!(order, ["oldest", "middle", "newest"]);
+        assert_eq!((entries[1].live, entries[2].live), (Some(2), None));
+        assert!(entries[2].image.is_empty());
     }
 
     #[test]

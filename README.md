@@ -34,7 +34,7 @@ Each branch has its own README with install steps.
 - **Bar**: one per screen, with workspaces, the focused window, clock, next calendar event, notification count, Spotify, network, battery, screen-share indicator, and CPU/RAM/GPU/temperature rings
 - **Launcher**: fuzzy search over desktop entries, pinned and recent apps, and `>` for commands (power actions, `> task <title> [date]` to add a Google Task)
 - **Clipboard history**: `cliphist` picker with a preview of the selected clip; clips that look like passwords are hidden until you reveal them
-- **Dashboard**: month calendar with an agenda and Google Tasks, Spotify with cover art, and notifications grouped by app
+- **Dashboard**: month calendar with an agenda and Google Tasks (click a day to list it, an event to open it in Google Calendar), Spotify with cover art, and notifications by day and app, with repeats merged and an undo for every clear
 - **Settings**: quick toggles, network, Bluetooth and appearance
 - **Wallpaper and colours**: a wallpaper picker that derives the colour scheme with [matugen](https://github.com/InioX/matugen)
 - **Notifications**: it is the notification server, with toasts, a history that survives restarts (kept for 3 days) and do-not-disturb

@@ -10,14 +10,14 @@ const API: &str = "https://www.googleapis.com/calendar/v3";
 const CALENDARS: &str = r#".items[]? | select((.selected // false) or (.primary // false)) | .id"#;
 
 /*
- * one line per event: start, end, uid, title. cancelled ones and ones the
+ * one line per event: start, end, uid, title, link. cancelled ones and ones the
  * user declined are left out. @tsv escapes tabs and breaks in a title
  */
 const EVENTS: &str = r#".items[]?
     | select(.status != "cancelled")
     | select([.attendees[]? | select(.self == true) | .responseStatus] | index("declined") | not)
     | [(.start.dateTime // .start.date // ""), (.end.dateTime // .end.date // ""),
-       (.iCalUID // .id // ""), (.summary // "(untitled)")]
+       (.iCalUID // .id // ""), (.summary // "(untitled)"), (.htmlLink // "")]
     | @tsv"#;
 
 /*
@@ -87,7 +87,17 @@ fn parse_line(line: &str, offset: i64) -> Option<Event> {
         all_day,
         uid: unescape(fields.next()?),
         title: unescape(fields.next()?),
+        link: link(fields.next().unwrap_or_default()),
     })
+}
+
+// a click hands it to the browser, so only a web page is kept
+fn link(url: &str) -> String {
+    if url.starts_with("https://") {
+        url.to_string()
+    } else {
+        String::new()
+    }
 }
 
 #[cfg(test)]
@@ -102,8 +112,9 @@ mod tests {
 
     const EVENT_LIST: &str = r#"{"items": [
         {"status": "confirmed", "summary": "Standup", "iCalUID": "a@google.com",
+         "htmlLink": "https://www.google.com/calendar/event?eid=abc",
          "start": {"dateTime": "2026-11-11T10:15:00+05:30"}, "end": {"dateTime": "2026-11-11T10:30:00+05:30"}},
-        {"status": "confirmed", "summary": "Poya\tDay", "iCalUID": "b@google.com",
+        {"status": "confirmed", "summary": "Poya\tDay", "iCalUID": "b@google.com", "htmlLink": "file:///etc/passwd",
          "start": {"date": "2026-11-11"}, "end": {"date": "2026-11-12"}},
         {"status": "cancelled", "summary": "Gone", "iCalUID": "c@google.com",
          "start": {"dateTime": "2026-11-11T12:00:00Z"}, "end": {"dateTime": "2026-11-11T13:00:00Z"}},
@@ -139,6 +150,13 @@ mod tests {
         assert_eq!(titles, ["Standup", "Poya Day", "(untitled)"]);
         assert_eq!(events[0].end - events[0].start, 15 * 60);
         assert!(events[1].all_day);
+
+        let links: Vec<&str> = events.iter().map(|e| e.link.as_str()).collect();
+
+        assert_eq!(
+            links,
+            ["https://www.google.com/calendar/event?eid=abc", "", ""]
+        );
         assert_eq!(events[1].end - events[1].start, time::DAY);
     }
 }

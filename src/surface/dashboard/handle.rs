@@ -22,31 +22,16 @@ impl Handle {
         }
     }
 
-    // a live one runs its default action and closes the dashboard; a kept one has none, so it just goes
-    pub fn click(self) {
-        match self {
-            Self::Live(id) => {
-                Notifications::click(id);
-                Surface::close();
-            }
-
-            Self::Saved(key) => history::dismiss(key),
+    // its default action, which only a live one has, and the dashboard out of the way of what it opens
+    pub fn open(self) {
+        if let Self::Live(id) = self {
+            Notifications::click(id);
+            Surface::close();
         }
     }
 
-    pub fn dismiss(self) {
-        match self {
-            Self::Live(id) => {
-                Notifications::dismiss(id);
-                history::forget(id);
-            }
-
-            Self::Saved(key) => history::dismiss(key),
-        }
-    }
-
-    // a whole group at once, so the kept copies are written once instead of once each
-    pub fn dismiss_all(handles: &[Self]) {
+    // all of them at once, so the kept copies are written once and one undo brings them all back
+    pub fn clear(handles: &[Self]) {
         let mut live = Vec::new();
         let mut kept = Vec::new();
 

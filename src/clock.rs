@@ -118,13 +118,6 @@ impl Clock {
         format!("{} {day}", WEEKDAY_NAMES[days.rem_euclid(7) as usize])
     }
 
-    // the month in full and the year, like "November 2026"
-    pub fn month_and_year(&self) -> String {
-        let (year, month, _) = civil_date(self.days());
-
-        format!("{} {year}", MONTH_NAMES[(month - 1) as usize])
-    }
-
     // the bar's time, like ("4:03", "PM"); the period is drawn smaller
     pub fn time(&self) -> (String, &'static str) {
         twelve_hour(self.local.rem_euclid(SECONDS_PER_DAY))
@@ -229,6 +222,17 @@ pub fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counts_days_the_same_way_both_ways() {
+        assert_eq!(days_from_civil(1970, 1, 1), 0);
+
+        for days in [-1, 0, 59, 20_402, 20_767, 50_000] {
+            let (year, month, date) = civil_date(days);
+
+            assert_eq!(days_from_civil(year, month, date), days);
+        }
+    }
 
     #[test]
     fn twelve_hour_time_reads_like_a_wall_clock() {

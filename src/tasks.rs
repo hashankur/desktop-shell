@@ -213,6 +213,33 @@ pub fn toggle(id: &str) {
     wake(false);
 }
 
+// moves a task to another day, shown at once and sent after like a tick
+pub fn move_to(id: &str, day: i64) {
+    if id.starts_with(LOCAL) {
+        return;
+    }
+
+    let mut tasks = Tasks::write();
+
+    let Some(task) = tasks.tasks.iter_mut().find(|task| task.id == id) else {
+        return;
+    };
+
+    task.due = Some(day);
+
+    queue::push(Change::Due {
+        list: task.list.clone(),
+        id: task.id.clone(),
+        due: day,
+    });
+
+    let lists = tasks.lists.clone();
+    api::sort(&mut tasks.tasks, &lists);
+
+    drop(tasks);
+    wake(false);
+}
+
 // adds a task to a list; it shows at once, and google gives it its id after
 pub fn add(list: &str, title: &str, due: Option<i64>) {
     let title = title.trim();
@@ -299,6 +326,7 @@ fn send_waiting() -> (bool, bool) {
 fn send(change: &Change) -> Result<(), (Failure, &'static str)> {
     match change {
         Change::Done { list, id, done } => api::set_done(list, id, *done, utc_now()),
+        Change::Due { list, id, due } => api::set_due(list, id, *due, utc_now()),
 
         Change::Add {
             local,

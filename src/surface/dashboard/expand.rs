@@ -3,7 +3,7 @@ use amane::Service;
 use super::handle::Handle;
 
 /*
- * the sender whose notifications are listed in full instead of just their
+ * the sender's group, by its key, that is listed in full instead of just its
  * newest, one at a time so an open group never sits among others, and the
  * notifications whose whole body is shown instead of its first lines. only
  * one surface is open at a time, so this starts over, all folded, every

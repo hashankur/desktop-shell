@@ -41,6 +41,8 @@ pub mod timing {
     pub const HOVER: f32 = 0.18;
     // how long a toast stays after it comes, or after the pointer leaves it, unless it is critical
     pub const TOAST: f32 = 5.0;
+    // how long the line beside the notifications stays after they last moved
+    pub const THUMB: f32 = 1.0;
     // how long the osd stays after the last change
     pub const OSD: f32 = 1.5;
     // how long a low battery warning stays; a critical one stays until it is plugged in
@@ -165,7 +167,7 @@ pub mod dash {
     pub const BESIDE: f32 = 38.0;
 
     // the month: a day's cell, today's circle, and the dots for what is on
-    pub const CELL: f32 = 44.0;
+    pub const CELL: f32 = 52.0;
     pub const MARK: f32 = 30.0;
     // between a number, or today's circle, and its dots, so the circle never touches them
     pub const MARK_GAP: f32 = 3.0;
@@ -175,6 +177,10 @@ pub mod dash {
     // how strongly the dots show, quieter under the days from the months either side
     pub const DOT_OPACITY: f32 = 0.7;
     pub const OUTSIDE_DOT_OPACITY: f32 = 0.35;
+    // routine things' dots, this much of that again, so what comes once stands out
+    pub const ROUTINE_DOT: f32 = 0.45;
+    // the circle around the day picked in the month, drawn this thick
+    pub const PICK_BORDER: f32 = 1.5;
     // the arrows that move between months
     pub const ARROW: f32 = 20.0;
 
@@ -182,10 +188,13 @@ pub mod dash {
     pub const TIME: f32 = 118.0;
     /*
      * days listed, today first, and lines across all of them, events and
-     * tasks together, so a busy week can't run off the screen
+     * tasks together, so a busy week can't run off the screen. the lines
+     * are under a month of six weeks; a shorter one leaves room for more
      */
     pub const AGENDA_DAYS: usize = 3;
     pub const AGENDA_LINES: usize = 7;
+    // of those, the most that tasks gone by take
+    pub const LATE_LINES: usize = 2;
 
     // a task's tick in the agenda: an empty ring, filled with a check once done
     pub const TICK: f32 = 18.0;
@@ -204,7 +213,16 @@ pub mod dash {
     pub const BODY_LINES: usize = 2;
     // unfolded, a body still stops here, so one long message never pushes the rest off the screen
     pub const BODY_LINES_OPEN: usize = 12;
-    // a folded group shows this many of its older summaries under its newest
+    // unfolding a sender's group and clearing a row, as small icons at the row's end
+    pub const ROW_ICON: f32 = 16.0;
+    // the bell that stands in for a sender with no icon, in the middle of the icon's place
+    pub const BELL: f32 = 20.0;
+    // how far down the list is, a line in the margin beside it, never shorter than this
+    pub const THUMB: f32 = 3.0;
+    pub const THUMB_MIN: f32 = 32.0;
+    // lines the up and down keys move the notifications
+    pub const KEY_LINES: f32 = 4.0;
+    // a folded group shows this many of its older ones under its newest
     pub const PEEK: usize = 2;
     // how far the notifications move for one line of a wheel or touchpad
     pub const SCROLL_LINE: f32 = 24.0;
