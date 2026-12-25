@@ -5,7 +5,7 @@ use amane::Service;
 // the offset is asked for again every 10 minutes, to follow daylight saving changes
 const OFFSET_REFRESH: u32 = 600;
 
-const SECONDS_PER_DAY: i64 = 24 * 60 * 60;
+pub const SECONDS_PER_DAY: i64 = 24 * 60 * 60;
 
 // 1970-01-01 was a thursday
 const WEEKDAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
@@ -52,12 +52,7 @@ impl Service for Clock {
             self.offset = read_offset();
         }
 
-        let since_epoch = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or(Duration::ZERO)
-            .as_secs() as i64;
-
-        self.local = since_epoch + self.offset;
+        self.local = utc_now() + self.offset;
 
         self.local.div_euclid(60) != minute
     }
@@ -123,13 +118,6 @@ impl Clock {
         format!("{} {day}", WEEKDAY_NAMES[days.rem_euclid(7) as usize])
     }
 
-    // the month in full and the year, like "November 2026"
-    pub fn month_and_year(&self) -> String {
-        let (year, month, _) = civil_date(self.days());
-
-        format!("{} {year}", MONTH_NAMES[(month - 1) as usize])
-    }
-
     // the bar's time, like ("4:03", "PM"); the period is drawn smaller
     pub fn time(&self) -> (String, &'static str) {
         twelve_hour(self.local.rem_euclid(SECONDS_PER_DAY))
@@ -169,6 +157,14 @@ pub fn month_name(month: i64) -> &'static str {
         .and_then(|index| MONTH_NAMES.get(index))
         .copied()
         .unwrap_or_default()
+}
+
+// seconds since 1970; 0 on a clock set before then
+pub fn utc_now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or(Duration::ZERO)
+        .as_secs() as i64
 }
 
 // `date +%z` prints like +0530; anything unreadable counts as utc
@@ -226,6 +222,17 @@ pub fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn counts_days_the_same_way_both_ways() {
+        assert_eq!(days_from_civil(1970, 1, 1), 0);
+
+        for days in [-1, 0, 59, 20_402, 20_767, 50_000] {
+            let (year, month, date) = civil_date(days);
+
+            assert_eq!(days_from_civil(year, month, date), days);
+        }
+    }
 
     #[test]
     fn twelve_hour_time_reads_like_a_wall_clock() {

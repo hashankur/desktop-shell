@@ -1,8 +1,8 @@
 mod agenda;
 mod body;
 mod browse;
-mod calendar;
 mod expand;
+mod group;
 mod handle;
 mod icon;
 mod month;
@@ -10,6 +10,8 @@ mod note;
 mod notes;
 mod parts;
 mod playing;
+mod row;
+mod scroll;
 mod task;
 
 use amane::{
@@ -18,7 +20,7 @@ use amane::{
 
 use crate::clock::Clock;
 use crate::theme::{Theme, bar, dash, grid, role, space};
-use parts::{small, spacer};
+use parts::spacer;
 
 // what the dashboard looks up when it opens, and what it opens on: this month, every sender folded
 pub fn refresh() {
@@ -26,10 +28,17 @@ pub fn refresh() {
     crate::tasks::refresh_if_stale();
     browse::reset();
     expand::reset();
+    scroll::reset();
+    crate::history::forget_cleared();
 }
 
+// up and down move the notifications, the rest the month
 pub fn key(key: Key) {
-    browse::key(key);
+    match key {
+        Key::Up => scroll::key(-dash::KEY_LINES),
+        Key::Down => scroll::key(dash::KEY_LINES),
+        _ => browse::key(key),
+    }
 }
 
 /*
@@ -84,25 +93,12 @@ pub fn view(theme: &Theme, monitor: &Monitor) -> Rectangle {
         .child(row)
 }
 
-// the day as the one large element, then the month and week under it, over the month's grid
+// the day as the one large element, over the month's grid, which names the month itself
 fn heading(theme: &Theme, width: f32) -> Column {
-    let clock = Clock::read();
-    let (days, day, month) = (
-        clock.days(),
-        clock.weekday_and_day(),
-        clock.month_and_year(),
-    );
-    drop(clock);
-
-    let (_, week) = calendar::iso_week(days);
+    let day = Clock::read().weekday_and_day();
 
     Column::new(vec![
         Box::new(role::display(day).color(theme.on_surface)) as Box<dyn Widget>,
-        Box::new(spacer(space::SM)),
-        Box::new(small(
-            format!("{month} · week {week}"),
-            theme.on_surface_variant,
-        )),
         Box::new(spacer(space::LG)),
     ])
     .width(width)

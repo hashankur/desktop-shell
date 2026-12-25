@@ -24,8 +24,8 @@ pub use scale::{LEADING_DISPLAY, line, size, weight};
 pub const SCRIM_OPACITY: f32 = 0.60;
 
 // names, titles and the bar's numbers
-pub const SANS: &str = "Outfit";
-// the small labels: units after a value, and other small text
+pub const SANS: &str = "Figtree";
+// code, and numbers that need one width per digit
 pub const MONO: &str = "Iosevka";
 
 // how surfaces come and go, in seconds and pixels
@@ -41,10 +41,12 @@ pub mod timing {
     pub const HOVER: f32 = 0.18;
     // how long a toast stays after it comes, or after the pointer leaves it, unless it is critical
     pub const TOAST: f32 = 5.0;
+    // how long the line beside the notifications stays after they last moved
+    pub const THUMB: f32 = 1.0;
     // how long the osd stays after the last change
     pub const OSD: f32 = 1.5;
-    // how long a low battery warning stays
-    pub const LOW_BATTERY: f32 = 10.0;
+    // how long a low battery warning stays; a critical one stays until it is plugged in
+    pub const LOW_BATTERY: f32 = 30.0;
     // how long after the shell starts a level change is taken as settling, not a key
     pub const OSD_SETTLE: f32 = 1.0;
 }
@@ -101,12 +103,11 @@ pub mod space {
 pub mod lock {
     use super::size;
 
-    // the fonts' vertical metrics per em (outfit, iosevka), read from their tables, to line
+    // the sans's vertical metrics per em (figtree), read from its tables, to line
     // the lock clock up by its ink: a text box runs from its ascent to its descent
-    const SANS_ASCENT: f32 = 1.0;
-    const SANS_DESCENT: f32 = 0.26;
-    const SANS_CAP: f32 = 0.676;
-    const MONO_DESCENT: f32 = 0.285;
+    const SANS_ASCENT: f32 = 0.95;
+    const SANS_DESCENT: f32 = 0.25;
+    const SANS_CAP: f32 = 0.7;
 
     // the empty room above the time's digits, which the clock is pulled up by
     pub fn above_digits() -> f32 {
@@ -116,7 +117,7 @@ pub mod lock {
     // how far the am/pm rises: aligned by their bottom edges, its baseline sits below the time's
     // because the big text has far more room under its baseline
     pub fn period_lift() -> f32 {
-        SANS_DESCENT * size::CLOCK - MONO_DESCENT * size::XL
+        SANS_DESCENT * (size::CLOCK - size::XL)
     }
 
     // how far the date rises, so it is measured from the time's baseline, not its bottom edge
@@ -166,7 +167,7 @@ pub mod dash {
     pub const BESIDE: f32 = 38.0;
 
     // the month: a day's cell, today's circle, and the dots for what is on
-    pub const CELL: f32 = 44.0;
+    pub const CELL: f32 = 52.0;
     pub const MARK: f32 = 30.0;
     // between a number, or today's circle, and its dots, so the circle never touches them
     pub const MARK_GAP: f32 = 3.0;
@@ -176,6 +177,10 @@ pub mod dash {
     // how strongly the dots show, quieter under the days from the months either side
     pub const DOT_OPACITY: f32 = 0.7;
     pub const OUTSIDE_DOT_OPACITY: f32 = 0.35;
+    // routine things' dots, this much of that again, so what comes once stands out
+    pub const ROUTINE_DOT: f32 = 0.45;
+    // the circle around the day picked in the month, drawn this thick
+    pub const PICK_BORDER: f32 = 1.5;
     // the arrows that move between months
     pub const ARROW: f32 = 20.0;
 
@@ -183,10 +188,13 @@ pub mod dash {
     pub const TIME: f32 = 118.0;
     /*
      * days listed, today first, and lines across all of them, events and
-     * tasks together, so a busy week can't run off the screen
+     * tasks together, so a busy week can't run off the screen. the lines
+     * are under a month of six weeks; a shorter one leaves room for more
      */
     pub const AGENDA_DAYS: usize = 3;
     pub const AGENDA_LINES: usize = 7;
+    // of those, the most that tasks gone by take
+    pub const LATE_LINES: usize = 2;
 
     // a task's tick in the agenda: an empty ring, filled with a check once done
     pub const TICK: f32 = 18.0;
@@ -205,6 +213,19 @@ pub mod dash {
     pub const BODY_LINES: usize = 2;
     // unfolded, a body still stops here, so one long message never pushes the rest off the screen
     pub const BODY_LINES_OPEN: usize = 12;
+    // unfolding a sender's group and clearing a row, as small icons at the row's end
+    pub const ROW_ICON: f32 = 16.0;
+    // the bell that stands in for a sender with no icon, in the middle of the icon's place
+    pub const BELL: f32 = 20.0;
+    // how far down the list is, a line in the margin beside it, never shorter than this
+    pub const THUMB: f32 = 3.0;
+    pub const THUMB_MIN: f32 = 32.0;
+    // lines the up and down keys move the notifications
+    pub const KEY_LINES: f32 = 4.0;
+    // a folded group shows this many of its older ones under its newest
+    pub const PEEK: usize = 2;
+    // how far the notifications move for one line of a wheel or touchpad
+    pub const SCROLL_LINE: f32 = 24.0;
 }
 
 // settings, top left below where the dashboard starts: the page, its tabs, then its rows
@@ -257,14 +278,20 @@ pub mod shot {
 pub mod list {
     // rows the list reserves room for, so the query above it never moves
     pub const ROWS: f32 = 10.0;
-    // the query keeps its last characters when it outgrows the column
+    // the grid columns the list takes, and when its notes have a column of their own
+    pub const COLUMNS: u32 = 4;
+    pub const WIDE_COLUMNS: u32 = 6;
+    // the names' share of a wide list; the notes start on the next column
+    pub const NAME_COLUMNS: u32 = 2;
+    // the query keeps its last characters when it outgrows the list
     pub const QUERY_CHARS: usize = 12;
+    pub const WIDE_QUERY_CHARS: usize = 18;
     // a query typed as a sentence, like a task's title, sits at a smaller step so more of it shows
     pub const LONG_QUERY_CHARS: usize = 34;
     // a row's right-hand description is cut to this many characters
     pub const DESCRIPTION_CHARS: usize = 24;
-    // the caret is a still, thin bar of this share of the query's size
-    pub const CARET_WIDTH: f32 = 0.08;
+    // the caret is a still, thin bar, as tall as this share of the query's size
+    pub const CARET_WIDTH: f32 = 2.0;
     pub const CARET_HEIGHT: f32 = 0.9;
 }
 
@@ -273,6 +300,9 @@ pub mod bar {
     // the workspace line along the top edge
     pub const LINE: f32 = 2.0;
     pub const LINE_GAP: f32 = 5.0;
+    // how strong the segments of workspaces with windows, and of empty ones, are drawn
+    pub const LINE_OCCUPIED: f32 = 0.45;
+    pub const LINE_EMPTY: f32 = 0.6;
     // from the screen edge to the first and last item
     pub const EDGE: f32 = 20.0;
     // between groups; space alone sets them apart, so it is a wide step
@@ -284,7 +314,7 @@ pub mod bar {
     // between the time and its date
     pub const DATE_GAP: f32 = 12.0;
     // symbolic icons next to text
-    pub const ICON: f32 = 16.0;
+    pub const ICON: f32 = 14.0;
     // the stats and battery rings
     pub const RING: f32 = 14.0;
     pub const RING_STROKE: f32 = 2.0;
@@ -296,6 +326,23 @@ pub mod bar {
     pub const EVENT_CHARS: usize = 32;
     // the apps watching a screen share, shown while hovered, are cut to this many characters
     pub const CAST_CHARS: usize = 32;
+}
+
+// how long each app was used: a day in all, its apps, and the week around it
+pub mod usage {
+    // grid columns wide, like the launcher
+    pub const COLUMNS: u32 = 4;
+    // the apps listed; the rest are one line
+    pub const ROWS: usize = 5;
+    // an app's share of the day, as a line under it
+    pub const SHARE: f32 = 2.0;
+    // a day's bar, the tallest of the week, and what a day with nothing still shows
+    pub const BAR_WIDTH: f32 = 24.0;
+    pub const BAR_HEIGHT: f32 = 72.0;
+    pub const BAR_LEAST: f32 = 2.0;
+    pub const BAR_RADIUS: f32 = 4.0;
+    // days kept, today among them: four pages of the week
+    pub const KEEP_DAYS: i64 = 28;
 }
 
 /*

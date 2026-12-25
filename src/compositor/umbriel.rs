@@ -99,13 +99,13 @@ fn unescape(field: &str) -> String {
     out
 }
 
-// `umbriel msg workspace-switch <workspace> --output <output>`: arguments are separate words, not "action:args"
+// `umbriel msg workspace-switch --index <n> --output <output>`: a bare number is now read as a workspace name, so the index needs its flag
 pub fn switch_to(space: &Space) {
     // outputs come from umbriel itself, but quote them anyway
     let output = space.output.replace('\'', "");
 
     amane::spawn(&format!(
-        "umbriel msg workspace-switch {} --output '{output}'",
+        "umbriel msg workspace-switch --index {} --output '{output}'",
         space.index
     ));
 }

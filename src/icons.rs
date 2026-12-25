@@ -43,6 +43,13 @@ impl Service for Icons {
 }
 
 impl Icons {
+    // the Icon= name in the desktop entry of a window's app id
+    pub fn app_icon(&self, app_id: &str) -> Option<&str> {
+        self.app_icons
+            .get(&app_id.to_lowercase())
+            .map(String::as_str)
+    }
+
     // the symbolic icon for a window's app id, tried as its desktop file names it, then as itself
     fn app_name(&self, app_id: &str) -> Option<&str> {
         let lower = app_id.to_lowercase();

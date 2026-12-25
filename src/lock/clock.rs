@@ -5,7 +5,7 @@ use crate::theme::{Theme, lock, role, size, space, weight};
 
 /*
  * the time large and tight, with the am/pm small after it on the baseline,
- * and the date under it in the mono, uppercase and quiet, like the bar's.
+ * and the date under it, uppercase and quiet, like the bar's.
  * a text's box runs from above its ascent to below its descent, which for
  * a number this size leaves a lot of empty room, so the pieces are lined up
  * by their ink: the left edges flush, the am/pm on the time's baseline and

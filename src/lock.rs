@@ -10,7 +10,7 @@ use amane::{End, LayerWindow, Monitor, Padding, Parent, Rectangle, Stack, Start,
 
 use crate::theme::{self, grid};
 
-pub use curtain::{items as curtain_items, view as curtain_view};
+pub use curtain::{items as curtain_items, locked, view as curtain_view};
 pub use logind::Logind;
 
 /*

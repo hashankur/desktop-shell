@@ -1,3 +1,4 @@
+mod query;
 mod view;
 
 use amane::{Key, Service};
@@ -22,7 +23,7 @@ pub struct Group {
  * the query and the chosen row of whichever list surface is open. only one
  * surface is open at a time, so they share this and opening one starts it over
  */
-#[derive(Default)]
+#[derive(Default, PartialEq)]
 pub struct ListState {
     query: String,
     selected: usize,
@@ -38,7 +39,14 @@ impl Service for ListState {
 }
 
 pub fn reset() {
-    *ListState::write() = ListState::default();
+    set(ListState::default());
+}
+
+// a write redraws the surface, so only a real change is written
+fn set(next: ListState) {
+    if *ListState::read() != next {
+        *ListState::write() = next;
+    }
 }
 
 pub fn query() -> String {
@@ -47,10 +55,10 @@ pub fn query() -> String {
 
 // puts text in the query, as if typed, with the first row chosen
 pub fn set_query(text: &str) {
-    let mut state = ListState::write();
-
-    state.query = text.to_string();
-    state.selected = 0;
+    set(ListState {
+        query: text.to_string(),
+        selected: 0,
+    });
 }
 
 // what a key did beyond editing the query and moving the selection
@@ -68,30 +76,40 @@ pub enum Outcome {
  * rows a query shows, which the wrap needs
  */
 pub fn handle(key: Key, count: impl Fn(&str) -> usize) -> Outcome {
-    let mut state = ListState::write();
+    let state = ListState::read();
+    let (mut query, mut selected) = (state.query.clone(), state.selected);
 
-    let rows = count(&state.query);
+    // counting reads other services, so nothing is held while it does
+    drop(state);
 
     match key {
         Key::Character(letter) => {
-            state.query.push(letter);
-            state.selected = 0;
+            query.push(letter);
+            selected = 0;
         }
 
         // a leading space would search for nothing
-        Key::Space if !state.query.is_empty() => {
-            state.query.push(' ');
-            state.selected = 0;
+        Key::Space if !query.is_empty() => {
+            query.push(' ');
+            selected = 0;
         }
 
         Key::Backspace => {
-            state.query.pop();
-            state.selected = 0;
+            query.pop();
+            selected = 0;
         }
 
-        Key::Down if rows > 0 => state.selected = (state.selected + 1) % rows,
+        Key::Down | Key::Up => {
+            let rows = count(&query);
 
-        Key::Up if rows > 0 => state.selected = (state.selected + rows - 1) % rows,
+            if rows == 0 {
+                return Outcome::Ignored;
+            }
+
+            let by = if key == Key::Down { 1 } else { rows - 1 };
+
+            selected = (selected + by) % rows;
+        }
 
         Key::Enter => return Outcome::Enter,
 
@@ -99,6 +117,8 @@ pub fn handle(key: Key, count: impl Fn(&str) -> usize) -> Outcome {
 
         _ => return Outcome::Ignored,
     }
+
+    set(ListState { query, selected });
 
     Outcome::Edited
 }
@@ -111,6 +131,13 @@ pub fn picked(groups: Vec<Group>) -> Option<Entry> {
         .into_iter()
         .flat_map(|group| group.entries)
         .nth(selected)
+}
+
+// the chosen row, without taking the groups
+pub fn chosen(groups: &[Group]) -> Option<&Entry> {
+    let selected = selected();
+
+    groups.iter().flat_map(|group| &group.entries).nth(selected)
 }
 
 // which row is chosen, counted down through every group

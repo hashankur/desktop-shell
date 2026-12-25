@@ -5,7 +5,7 @@ use crate::history;
 use crate::hover;
 use crate::surface::{Kind, Surface};
 use crate::theme::{Theme, bar, role};
-use crate::toast::Quiet;
+use crate::toast;
 
 /*
  * the bell and how many notifications are waiting, in the bar's right corner; a
@@ -27,8 +27,8 @@ pub fn view(theme: &Theme, monitor: &str) -> Option<Rectangle> {
     let key = hover::key(monitor, "notifications");
     let mut items: Vec<Box<dyn Widget>> = Vec::new();
 
-    // do not disturb crosses the bell out, so toasts held back are never a surprise
-    let bell = if Quiet::read().on() {
+    // do not disturb or a screen share crosses the bell out, so toasts held back are never a surprise
+    let bell = if toast::holding() {
         "notifications-disabled"
     } else {
         "preferences-system-notifications"

@@ -40,9 +40,35 @@ pub fn score(query: &str, text: &str) -> Option<f32> {
     (matched == query.len()).then_some(score - text.len() as f32 * 0.05)
 }
 
+// what is left of `text` after the query, ignoring case, when it starts with it and goes on
+pub fn rest<'a>(query: &str, text: &'a str) -> Option<&'a str> {
+    let mut letters = text.char_indices();
+
+    for typed in query.chars() {
+        let (_, letter) = letters.next()?;
+
+        if !letter.to_lowercase().eq(typed.to_lowercase()) {
+            return None;
+        }
+    }
+
+    let (end, _) = letters.next()?;
+
+    Some(&text[end..])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn completes_only_from_the_start() {
+        assert_eq!(rest("fi", "Firefox"), Some("refox"));
+        assert_eq!(rest("text ", "Text Editor"), Some("Editor"));
+        assert_eq!(rest("fox", "Firefox"), None);
+        assert_eq!(rest("firefox", "Firefox"), None);
+        assert_eq!(rest("firefoxes", "Firefox"), None);
+    }
 
     #[test]
     fn needs_every_letter_in_order() {

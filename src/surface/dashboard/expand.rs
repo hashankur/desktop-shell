@@ -3,14 +3,15 @@ use amane::Service;
 use super::handle::Handle;
 
 /*
- * the senders whose notifications are listed in full instead of just their
- * newest, and the notifications whose whole body is shown instead of its
- * first lines. only one surface is open at a time, so this starts over, all
- * folded, every time the dashboard opens
+ * the sender's group, by its key, that is listed in full instead of just its
+ * newest, one at a time so an open group never sits among others, and the
+ * notifications whose whole body is shown instead of its first lines. only
+ * one surface is open at a time, so this starts over, all folded, every
+ * time the dashboard opens
  */
 #[derive(Default)]
 pub struct Expanded {
-    senders: Vec<String>,
+    sender: Option<String>,
     notes: Vec<Handle>,
 }
 
@@ -25,24 +26,27 @@ impl Service for Expanded {
 
 pub fn reset() {
     let open = Expanded::read();
-    let any = !open.senders.is_empty() || !open.notes.is_empty();
+    let any = open.sender.is_some() || !open.notes.is_empty();
 
     drop(open);
 
     if any {
         let mut open = Expanded::write();
 
-        open.senders.clear();
+        open.sender = None;
         open.notes.clear();
     }
 }
 
 pub fn is_open(sender: &str) -> bool {
-    Expanded::read().senders.iter().any(|open| open == sender)
+    Expanded::read().sender.as_deref() == Some(sender)
 }
 
+// opening one folds whichever was open
 pub fn toggle(sender: &str) {
-    flip(&mut Expanded::write().senders, sender.to_string());
+    let next = swap(Expanded::read().sender.as_deref(), sender);
+
+    Expanded::write().sender = next;
 }
 
 // a live id stays with a notification its sender replaces, so an unfolded body stays unfolded
@@ -52,6 +56,10 @@ pub fn is_note_open(note: Handle) -> bool {
 
 pub fn toggle_note(note: Handle) {
     flip(&mut Expanded::write().notes, note);
+}
+
+fn swap(open: Option<&str>, sender: &str) -> Option<String> {
+    (open != Some(sender)).then(|| sender.to_string())
 }
 
 fn flip<T: PartialEq>(open: &mut Vec<T>, item: T) {
@@ -69,15 +77,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_click_opens_a_sender_and_the_next_folds_it() {
-        let mut senders = Vec::new();
-
-        flip(&mut senders, String::from("discord"));
-        flip(&mut senders, String::from("signal"));
-        assert_eq!(senders, ["discord", "signal"]);
-
-        flip(&mut senders, String::from("discord"));
-        assert_eq!(senders, ["signal"]);
+    fn opening_a_sender_folds_the_open_one_and_a_second_click_folds_it() {
+        assert_eq!(swap(None, "discord").as_deref(), Some("discord"));
+        assert_eq!(swap(Some("discord"), "signal").as_deref(), Some("signal"));
+        assert_eq!(swap(Some("signal"), "signal"), None);
     }
 
     #[test]

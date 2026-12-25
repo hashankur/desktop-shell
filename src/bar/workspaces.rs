@@ -16,9 +16,9 @@ pub fn view(spaces: &[Space], theme: &Theme, monitor: &str) -> Row {
         let rest = if space.active {
             theme.primary
         } else if space.occupied {
-            theme::faded(theme.on_surface_variant, 0.45)
+            theme::faded(theme.on_surface_variant, bar::LINE_OCCUPIED)
         } else {
-            theme::faded(theme.outline_variant, 0.6)
+            theme::faded(theme.outline_variant, bar::LINE_EMPTY)
         };
 
         let key = hover::key(monitor, &format!("workspace/{}", space.index));

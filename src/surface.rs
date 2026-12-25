@@ -6,6 +6,7 @@ mod list;
 mod power;
 mod search;
 mod settings;
+mod usage;
 
 use amane::{
     Full, Key, Keyboard, Layer, LayerWindow, Monitor, Padding, Parent, Rectangle, Service, Stack,
@@ -27,6 +28,7 @@ pub enum Kind {
     Power,
     Dashboard,
     Settings,
+    Usage,
 }
 
 /*
@@ -83,6 +85,8 @@ impl Surface {
             Kind::Dashboard => dashboard::refresh(),
 
             Kind::Settings => settings::reset(),
+
+            Kind::Usage => usage::reset(),
 
             Kind::Clipboard => {
                 list::reset();
@@ -157,6 +161,7 @@ pub fn view(monitor: &Monitor) -> LayerWindow {
         Some(Kind::Power) if drawn => power::view(&theme, monitor),
         Some(Kind::Dashboard) if drawn => dashboard::view(&theme, monitor),
         Some(Kind::Settings) if drawn => settings::view(&theme, monitor),
+        Some(Kind::Usage) if drawn => usage::view(&theme, monitor),
         _ => Rectangle::new().width(Parent).height(Parent),
     };
 
@@ -243,6 +248,7 @@ fn key(key: Key) {
         Some(Kind::Power) => power::key(key),
         Some(Kind::Settings) => settings::key(key),
         Some(Kind::Dashboard) => dashboard::key(key),
+        Some(Kind::Usage) => usage::key(key),
         None => {}
     }
 }
@@ -295,4 +301,12 @@ pub fn settings_ipc(arguments: &[String]) -> String {
     }
 
     reply
+}
+
+// `amane ipc call usage [toggle|show|hide]`, and `away` and `back` for an idle daemon (see usage.rs)
+pub fn usage_ipc(arguments: &[String]) -> String {
+    arguments
+        .first()
+        .and_then(|argument| crate::usage::ipc(argument))
+        .unwrap_or_else(|| command(Kind::Usage, arguments))
 }

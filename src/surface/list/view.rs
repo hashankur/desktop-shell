@@ -1,8 +1,9 @@
 use amane::{
-    Center, Color, Column, End, Monitor, Padding, Parent, Pointer, Rectangle, Row, Service, Start,
-    Text, Widget, children,
+    Center, Column, End, Monitor, Padding, Parent, Pointer, Rectangle, Row, Service, Start, Text,
+    Widget, children,
 };
 
+use super::query::query_line;
 use super::{Entry, Group, ListState};
 use crate::hover;
 use crate::text::shorten;
@@ -16,6 +17,12 @@ pub struct Spec<'a> {
     pub hints: &'a [&'a str],
     pub pick: fn(&str),
     pub long_query: bool,
+
+    // a wider list with the notes in a column of their own, for notes that are sentences
+    pub aligned: bool,
+
+    // what would complete the typed text to the chosen row
+    pub completion: Option<String>,
 
     // something shown beside the list, level with its top, like the clipboard's preview
     pub beside: Option<Beside>,
@@ -34,7 +41,7 @@ pub fn list_height() -> f32 {
 }
 
 /*
- * bottom left, on the grid's first four columns, as the design table says.
+ * bottom left, on the grid's first columns, as the design table says.
  * the list has a fixed height, so the query above it stays where it is
  * however many results there are
  */
@@ -43,7 +50,23 @@ pub fn view(theme: &Theme, monitor: &Monitor, mut spec: Spec) -> Rectangle {
     let (query, selected) = (state.query.clone(), state.selected);
     drop(state);
 
-    let width = grid::span(4, monitor.width as f32);
+    let screen = monitor.width as f32;
+
+    let (columns, chars) = if spec.aligned {
+        (list::WIDE_COLUMNS, list::WIDE_QUERY_CHARS)
+    } else {
+        (list::COLUMNS, list::QUERY_CHARS)
+    };
+
+    let width = grid::span(columns, screen);
+
+    let name_width = spec.aligned.then(|| grid::span(list::NAME_COLUMNS, screen));
+
+    let (query_size, chars) = if spec.long_query {
+        (size::XL, list::LONG_QUERY_CHARS)
+    } else {
+        (size::DISPLAY, chars)
+    };
 
     let query_height = size::DISPLAY * LEADING_DISPLAY;
     let list_height = list_height();
@@ -54,13 +77,22 @@ pub fn view(theme: &Theme, monitor: &Monitor, mut spec: Spec) -> Rectangle {
     let column = Column::new(children![
         query_line(
             &query,
+            spec.completion.as_deref(),
             spec.placeholder,
-            spec.long_query,
+            query_size,
+            chars,
             theme,
             query_height
         ),
         spacer(space::LG),
-        results(&spec, selected, theme, &monitor.name, list_height),
+        results(
+            &spec,
+            selected,
+            theme,
+            &monitor.name,
+            name_width,
+            list_height
+        ),
         spacer(space::MD),
         meta(spec.hints, theme, meta_height),
     ])
@@ -77,13 +109,7 @@ pub fn view(theme: &Theme, monitor: &Monitor, mut spec: Spec) -> Rectangle {
         .child(column);
 
     let content = match spec.beside.take() {
-        Some(beside) => next_to(
-            block,
-            beside,
-            query_height + space::LG,
-            width,
-            monitor.width as f32,
-        ),
+        Some(beside) => next_to(block, beside, query_height + space::LG, width, screen),
         None => Row::new(children![block]),
     };
 
@@ -117,55 +143,15 @@ fn spacer(height: f32) -> Rectangle {
     Rectangle::new().width(Parent).height(height)
 }
 
-// the one large element: what is typed, with a caret, or the ghost word before anything is
-fn query_line(query: &str, placeholder: &str, long: bool, theme: &Theme, height: f32) -> Rectangle {
-    let (size, chars) = if long {
-        (size::XL, list::LONG_QUERY_CHARS)
-    } else {
-        (size::DISPLAY, list::QUERY_CHARS)
-    };
-
-    let caret = Rectangle::new()
-        .width(size * list::CARET_WIDTH)
-        .height(size * list::CARET_HEIGHT)
-        .fill(theme.primary);
-
-    let large = |text: String, color: Color| role::query(text, size).color(color);
-
-    let items: Vec<Box<dyn Widget>> = if query.is_empty() {
-        vec![
-            Box::new(caret),
-            Box::new(large(placeholder.to_string(), theme.outline_variant)),
-        ]
-    } else {
-        vec![
-            Box::new(large(tail(query, chars), theme.on_surface)),
-            Box::new(caret),
-        ]
-    };
-
-    Rectangle::new()
-        .width(Parent)
-        .height(height)
-        .align_child(Start, End)
-        .child(Row::new(items).align(Center))
-}
-
-// the part of a long query that still fits, marked with an ellipsis
-fn tail(text: &str, limit: usize) -> String {
-    let count = text.chars().count();
-
-    if count <= limit {
-        return text.to_string();
-    }
-
-    let kept: String = text.chars().skip(count - limit.saturating_sub(1)).collect();
-
-    format!("…{kept}")
-}
-
 // the groups' labels and rows, in a block that is always the same height
-fn results(spec: &Spec, selected: usize, theme: &Theme, monitor: &str, height: f32) -> Rectangle {
+fn results(
+    spec: &Spec,
+    selected: usize,
+    theme: &Theme,
+    monitor: &str,
+    name_width: Option<f32>,
+    height: f32,
+) -> Rectangle {
     let mut items: Vec<Box<dyn Widget>> = Vec::new();
 
     let mut index = 0;
@@ -181,7 +167,7 @@ fn results(spec: &Spec, selected: usize, theme: &Theme, monitor: &str, height: f
             let chosen = index == selected;
 
             items.push(Box::new(row(
-                entry, index, chosen, spec.pick, theme, monitor,
+                entry, index, chosen, spec.pick, theme, monitor, name_width,
             )));
 
             index += 1;
@@ -207,15 +193,44 @@ fn row(
     pick: fn(&str),
     theme: &Theme,
     monitor: &str,
+    name_width: Option<f32>,
 ) -> Rectangle {
     let key = hover::key(monitor, &format!("list/{index}"));
 
     let name_color = hover::mix_selected(&key, selected, theme.on_surface, theme.primary);
-    let note_color = hover::mix_selected(&key, selected, theme.on_surface_variant, theme.primary);
+    let note_color = hover::mix_selected(&key, selected, theme.outline, theme.primary);
 
     let name = role::row(entry.name.clone()).color(name_color).elide();
 
-    let note = role::label(shorten(&entry.description, list::DESCRIPTION_CHARS)).color(note_color);
+    // with a column each, both are cut to their own width; otherwise the note sits at the right
+    let items: Vec<Box<dyn Widget>> = match name_width {
+        Some(width) => vec![
+            Box::new(
+                Rectangle::new()
+                    .width(width)
+                    .height(line(size::MD))
+                    .align_child(Start, Center)
+                    .child(name),
+            ),
+            Box::new(
+                role::small(entry.description.clone())
+                    .color(note_color)
+                    .elide(),
+            ),
+        ],
+        None => vec![
+            Box::new(name),
+            Box::new(
+                role::small(shorten(&entry.description, list::DESCRIPTION_CHARS)).color(note_color),
+            ),
+        ],
+    };
+
+    let gap = if name_width.is_some() {
+        grid::GUTTER
+    } else {
+        space::MD
+    };
 
     let target = entry.id.clone();
 
@@ -226,12 +241,7 @@ fn row(
         .on_hover(move |inside| hover::set(&key, inside))
         .on_click(move |_| pick(&target))
         .align_child(Start, Center)
-        .child(
-            Row::new(children![name, note])
-                .width(Parent)
-                .gap(space::MD)
-                .align(Center),
-        )
+        .child(Row::new(items).width(Parent).gap(gap).align(Center))
 }
 
 // what the keys do, in the dim text tone

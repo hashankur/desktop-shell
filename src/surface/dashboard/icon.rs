@@ -25,7 +25,8 @@ fn full_color(image: &str, icon: &str, app: &str) -> Option<PathBuf> {
     let file = |text: &str| {
         let path = text.trim().strip_prefix("file://").unwrap_or(text.trim());
 
-        path.starts_with('/').then(|| PathBuf::from(path))
+        // a browser's own is gone from /tmp soon after, and then the app's icon has to do
+        (path.starts_with('/') && Path::new(path).exists()).then(|| PathBuf::from(path))
     };
 
     if let Some(path) = file(image).or_else(|| file(icon)) {

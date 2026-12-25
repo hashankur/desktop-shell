@@ -1,6 +1,6 @@
-use amane::{Center, Color, Image, Parent, Rectangle, Row, Start, children};
+use amane::{Center, Color, Image, Parent, Rectangle, Row, Start, Widget};
 
-use super::parts::{button, line, small};
+use super::parts::{button, line, small, text_button};
 use crate::hover;
 use crate::icons;
 use crate::tasks::{self, Task, due};
@@ -10,15 +10,15 @@ use crate::theme::{Theme, dash, role, size, space};
  * a task in the agenda: its tick where an event's hours go, its title a
  * step quieter than an event's, and at the end how late it is, or which
  * list it's on when that isn't the main one. the tick ticks it off at
- * google, or back on until the next fetch drops it
+ * google, or back on until the next fetch drops it. how late it is offers
+ * to move it to today under the pointer, there and at google
  */
 pub fn entry(task: &Task, list: &str, today: i64, theme: &Theme, monitor: &str) -> Row {
     let late = !task.done && task.due.is_some_and(|day| day < today);
 
     let key = hover::key(monitor, &format!("dash/task/{}", task.id));
 
-    let rest = if late { theme.error } else { theme.outline };
-    let ring = hover::mix(&key, rest, theme.primary);
+    let ring = hover::mix(&key, theme.outline, theme.primary);
 
     let id = task.id.clone();
     let tick = button(tick(task.done, ring, theme), key, move |_| {
@@ -39,16 +39,30 @@ pub fn entry(task: &Task, list: &str, today: i64, theme: &Theme, monitor: &str) 
 
     let title = role::body(task.title.clone()).color(title_color).elide();
 
-    let (trailing, trailing_color) = match task.due {
-        _ if task.done => (String::from("done"), theme.outline),
-        Some(day) if late => (due::label(day, today), theme.error),
-        _ => (list.to_string(), theme.outline),
+    let trailing: Box<dyn Widget> = match task.due {
+        _ if task.done => Box::new(small("done", theme.outline)),
+        Some(day) if late => Box::new(age(task, day, today, theme, monitor)),
+        _ => Box::new(small(list, theme.outline)),
     };
 
-    Row::new(children![time, title, small(trailing, trailing_color)])
+    Row::new(vec![Box::new(time), Box::new(title), trailing])
         .width(Parent)
         .gap(space::MD)
         .align(Center)
+}
+
+// "46d late", which turns into what a click on it does
+fn age(task: &Task, day: i64, today: i64, theme: &Theme, monitor: &str) -> Rectangle {
+    let key = hover::key(monitor, &format!("dash/late/{}", task.id));
+    let id = task.id.clone();
+
+    let text = if hover::within(&format!("dash/late/{}", task.id)) {
+        String::from("move to today")
+    } else {
+        due::label(day, today)
+    };
+
+    text_button(&text, key, theme, move |_| tasks::move_to(&id, today))
 }
 
 // an empty ring, or a filled one with a check once done

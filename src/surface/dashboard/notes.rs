@@ -1,237 +1,194 @@
-use std::path::PathBuf;
-use std::time::SystemTime;
+mod gather;
 
-use amane::{
-    Center, Color, Column, Notification, Notifications, Parent, Rectangle, Row, Service, Size,
-    Widget,
-};
+pub use gather::{Group, Note};
+
+use amane::{Center, Column, Notifications, Parent, Rectangle, Row, Service, Size, Widget};
 
 use super::handle::Handle;
-use super::icon::icon;
 use super::parts::{label, line, small, spacer, text_button};
-use super::{expand, note};
-use crate::history::{self, Saved};
+use super::{expand, group, note, row, scroll};
+use crate::calendar::days::past_heading;
+use crate::clock::Clock;
+use crate::history;
 use crate::hover;
-use crate::text::plain;
-use crate::theme::{Theme, size, space};
-use crate::toast::{age, sender};
-
-// one notification, live or kept, copied out so the service isn't held while drawing
-pub struct Note {
-    pub handle: Handle,
-    pub summary: String,
-    pub body: String,
-    pub age: String,
-    pub icon: Option<PathBuf>,
-    // each button's key and its label; a kept notification has none
-    pub actions: Vec<(String, String)>,
-}
+use crate::theme::{Theme, role, size, space};
 
 /*
- * how many are waiting, then each sender's newest, newest sender first, so
- * a chatty app takes one place instead of the whole column. senders are
- * listed while there is `room` for them, then counted. clear all dismisses
- * every one, the ones kept from an earlier run too. none while another
- * daemon holds the notifications, so it never shows a false zero
+ * how many are waiting, then each day's, today first, headed like the
+ * agenda's days. within a day each sender has one place, newest first,
+ * folded into a group so a chatty app never takes the whole column. a list
+ * taller than `room` scrolls under the count. none while another daemon
+ * holds the notifications, so it never shows a false zero
  */
 pub fn view(theme: &Theme, monitor: &str, width: f32, room: f32) -> Option<Column> {
-    let notifications = Notifications::read();
-
-    if !notifications.running() {
+    if !Notifications::read().running() {
         return None;
     }
 
-    let tint = theme.on_surface_variant;
-
-    // the live ones, then the ones kept from before, which are older
-    let mut items: Vec<(String, Note)> = notifications
-        .list()
+    let days = gather::days(theme.on_surface_variant);
+    let count = days
         .iter()
-        .rev()
-        .map(|note| (sender(note.app_name()), copy(note, tint)))
-        .collect();
-
-    drop(notifications);
-
-    items.extend(
-        history::restored()
-            .iter()
-            .map(|saved| (sender(&saved.app), kept(saved, tint))),
-    );
-
-    let count = items.len();
-
-    let noun = if count == 1 {
-        "notification"
-    } else {
-        "notifications"
-    };
-
-    let mut head: Vec<Box<dyn Widget>> = vec![
-        Box::new(label(&format!("{count} {noun}"), theme)),
-        Box::new(Rectangle::new().width(Parent).height(line(size::SM))),
-    ];
-
-    if count > 0 {
-        let key = hover::key(monitor, "dash/clear");
-
-        head.push(Box::new(text_button("clear all", key, theme, |_| {
-            history::clear_all()
-        })));
-    }
+        .flat_map(|day| &day.groups)
+        .map(Group::count)
+        .sum();
 
     let mut column: Vec<Box<dyn Widget>> = vec![
-        Box::new(Row::new(head).width(width).align(Center)),
+        Box::new(header(count, theme, monitor, width)),
         Box::new(spacer(space::MD)),
     ];
 
     if count == 0 {
-        column.push(Box::new(small("nothing new", theme.outline)));
+        column.push(Box::new(small("nothing new", theme.on_surface_variant)));
+
+        return Some(Column::new(column).width(width));
     }
 
-    let mut used = line(size::SM) + space::MD;
-    let mut hidden = 0;
+    let today = Clock::read().days();
+    let several = days.len() > 1;
 
-    for (who, notes) in group(items) {
-        for (shown, stands_for) in
-            note::entries(&who, &notes, expand::is_open(&who), theme, monitor, width)
-        {
-            let height = match Widget::height(&shown) {
-                Size::Fixed(height) => height,
-                Size::Parent => 0.0,
-            };
+    let mut list = List::default();
 
-            // once one doesn't fit, nothing after it is shown, so the order stays newest first
-            if hidden == 0 && used + space::LG + height <= room {
-                used += space::LG + height;
+    // the group just opened or folded, to bring it to the top
+    let revealing = scroll::revealing();
+    let mut top = None;
 
-                column.push(Box::new(spacer(space::LG)));
-                column.push(Box::new(shown));
-            } else {
-                hidden += stands_for;
+    for (index, day) in days.iter().enumerate() {
+        if index > 0 {
+            list.space(space::LG);
+        }
+
+        let day_top = list.height;
+
+        // one day's own clear is the same as clear all, so it only shows among others
+        list.push(heading(
+            past_heading(day.day, today),
+            several.then(|| day.handles()),
+            theme,
+            monitor,
+            width,
+        ));
+
+        list.space(space::SM);
+
+        for (index, sender) in day.groups.iter().enumerate() {
+            if index > 0 {
+                list.space(space::MD + space::SM);
             }
+
+            // the first of a day keeps the day's name in sight
+            if revealing.as_ref() == Some(&sender.key) {
+                top = Some(if index == 0 { day_top } else { list.height });
+            }
+
+            list.push(match sender.notes.as_slice() {
+                [only] => note::single(only, &sender.who, theme, monitor, width),
+                _ => group::view(sender, expand::is_open(&sender.key), theme, monitor, width),
+            });
         }
     }
 
-    if hidden > 0 {
-        column.push(Box::new(spacer(space::LG)));
-        column.push(Box::new(small(format!("{hidden} more"), theme.outline)));
-    }
+    // the count and clear all stay put while the list under them scrolls
+    let above = line(size::LG) + space::MD;
+
+    column.push(Box::new(scroll::view(
+        Column::new(list.items).width(width),
+        width,
+        room - above,
+        top,
+        theme,
+    )));
 
     Some(Column::new(column).width(width))
 }
 
-fn copy(note: &Notification, tint: Color) -> Note {
-    let actions = note
-        .actions()
-        .iter()
-        .map(|action| (action.key().to_string(), action.label().to_string()))
-        .collect();
-
-    let icon = icon(note.image(), note.icon(), note.app_name(), tint);
-
-    make(
-        Handle::Live(note.id()),
-        (note.summary(), note.body()),
-        note.received(),
-        icon,
-        actions,
-    )
+// the rows so far and how far down they reach, which is where the next one starts
+#[derive(Default)]
+struct List {
+    items: Vec<Box<dyn Widget>>,
+    height: f32,
 }
 
-// one from an earlier run: its buttons went with its sender
-fn kept(saved: &Saved, tint: Color) -> Note {
-    let icon = icon(&saved.image, &saved.icon, &saved.app, tint);
-
-    make(
-        Handle::Saved(saved.key),
-        (&saved.summary, &saved.body),
-        saved.received,
-        icon,
-        Vec::new(),
-    )
-}
-
-fn make(
-    handle: Handle,
-    (title, text): (&str, &str),
-    received: SystemTime,
-    icon: Option<PathBuf>,
-    actions: Vec<(String, String)>,
-) -> Note {
-    Note {
-        handle,
-        summary: summary(title, text),
-        body: if title.trim().is_empty() {
-            String::new()
-        } else {
-            plain(text)
-        },
-        age: age(received),
-        icon,
-        actions,
-    }
-}
-
-// some senders put everything in the body and leave the summary empty
-fn summary(summary: &str, body: &str) -> String {
-    let summary = summary.trim();
-
-    if !summary.is_empty() {
-        return summary.to_string();
-    }
-
-    plain(body)
-        .lines()
-        .next()
-        .unwrap_or_default()
-        .trim()
-        .to_string()
-}
-
-// keeps the order keys first appear in, so the newest sender comes first
-fn group<T>(items: Vec<(String, T)>) -> Vec<(String, Vec<T>)> {
-    let mut groups: Vec<(String, Vec<T>)> = Vec::new();
-
-    for (key, item) in items {
-        match groups.iter_mut().find(|(seen, _)| *seen == key) {
-            Some((_, list)) => list.push(item),
-            None => groups.push((key, vec![item])),
+impl List {
+    fn push(&mut self, item: Rectangle) {
+        if let Size::Fixed(height) = Widget::height(&item) {
+            self.height += height;
         }
+
+        self.items.push(Box::new(item));
     }
 
-    groups
+    fn space(&mut self, height: f32) {
+        self.push(spacer(height));
+    }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+/*
+ * the block's name and count, set like the month's name and year. clearing
+ * asks nothing first; what it took can be brought back until the dashboard
+ * opens again, so the way back stands where the pointer already is
+ */
+fn header(count: usize, theme: &Theme, monitor: &str, width: f32) -> Row {
+    let mut items: Vec<Box<dyn Widget>> = vec![Box::new(
+        role::heading("Notifications").color(theme.on_surface),
+    )];
 
-    #[test]
-    fn an_empty_summary_falls_back_to_the_body() {
-        assert_eq!(summary("Standup", "in 5 minutes"), "Standup");
-        assert_eq!(summary("  ", "first line\nsecond"), "first line");
-        assert_eq!(summary("", "<b>bold</b> start"), "bold start");
-        assert_eq!(summary("", ""), "");
+    if count > 0 {
+        items.push(Box::new(
+            role::heading(count.to_string()).color(theme.outline),
+        ));
     }
 
-    #[test]
-    fn groups_by_sender_newest_first() {
-        let items = vec![
-            (String::from("discord"), 5),
-            (String::from("signal"), 4),
-            (String::from("discord"), 3),
-            (String::from("firefox"), 2),
-            (String::from("discord"), 1),
-        ];
+    items.push(Box::new(
+        Rectangle::new().width(Parent).height(line(size::LG)),
+    ));
 
-        assert_eq!(
-            group(items),
-            [
-                (String::from("discord"), vec![5, 3, 1]),
-                (String::from("signal"), vec![4]),
-                (String::from("firefox"), vec![2]),
-            ]
-        );
+    let cleared = history::cleared_count();
+
+    if cleared > 0 {
+        let key = hover::key(monitor, "dash/undo");
+
+        items.push(Box::new(text_button(
+            &format!("undo clear {cleared}"),
+            key,
+            theme,
+            |_| history::undo(),
+        )));
+
+        // a step more than the row's gap, so a hurried undo never lands on clear all
+        items.push(Box::new(Rectangle::new().width(space::SM).height(0.0)));
     }
+
+    if count > 0 {
+        let key = hover::key(monitor, "dash/clear");
+
+        items.push(Box::new(text_button("clear all", key, theme, |_| {
+            history::clear_all()
+        })));
+    }
+
+    Row::new(items).width(width).gap(space::SM).align(Center)
+}
+
+// a day's name, and what clears that day alone
+fn heading(
+    name: String,
+    clears: Option<Vec<Handle>>,
+    theme: &Theme,
+    monitor: &str,
+    width: f32,
+) -> Rectangle {
+    let mut items: Vec<Box<dyn Widget>> = vec![
+        Box::new(label(&name, theme)),
+        Box::new(Rectangle::new().width(Parent).height(line(size::SM))),
+    ];
+
+    if let Some(handles) = clears {
+        let key = hover::key(monitor, &format!("dash/day/{name}/clear"));
+
+        items.push(Box::new(text_button("clear", key, theme, move |_| {
+            Handle::clear(&handles)
+        })));
+    }
+
+    row::fixed(Row::new(items).width(width).align(Center), width)
 }

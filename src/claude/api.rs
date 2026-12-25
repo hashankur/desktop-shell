@@ -3,7 +3,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::usage::{Usage, parse};
-use crate::google::{jq, run};
+use crate::tools::{jq, run};
 
 // what claude code's own /usage asks, with the same login
 const URL: &str = "https://api.anthropic.com/api/oauth/usage";

@@ -1,123 +1,157 @@
 use amane::{
-    Button, Center, Column, Image, Notifications, Parent, Pointer, Rectangle, Row, Size, Start,
-    Widget, children,
+    Button, Center, Column, Notifications, Parent, Pointer, Rectangle, Row, Size, Widget, children,
 };
 
-use super::body::body;
-use super::expand;
+use super::body::{self, body};
 use super::handle::Handle;
 use super::notes::Note;
 use super::parts::{line, small, spacer, text_button};
+use super::row::{beside_icon, clear, counted, fixed, icon_place, text_width, when};
+use super::{expand, group};
 use crate::hover;
-use crate::theme::{Theme, dash, role, size, space, weight};
+use crate::theme::{Theme, role, size, space, weight};
 
-/*
- * a sender's notifications as the places they take in the column, each with
- * how many notifications it stands for. folded, that is one: the newest,
- * with how many more there are and a way to unfold. unfolded, every one in
- * turn, newest first, with the way to fold again under the first, where it
- * stays on screen however long the rest runs
- */
-pub fn entries(
-    sender: &str,
-    notes: &[Note],
-    open: bool,
-    theme: &Theme,
-    monitor: &str,
-    width: f32,
-) -> Vec<(Rectangle, usize)> {
-    let count = notes.len();
-
-    let toggle = |text: String| {
-        let key = hover::key(monitor, &format!("dash/group/{sender}"));
-        let name = sender.to_string();
-
-        text_button(&text, key, theme, move |_| expand::toggle(&name))
-    };
-
-    let heading = if count > 1 {
-        format!("{sender} · {count}")
-    } else {
-        sender.to_string()
-    };
-
-    if !open || count < 2 {
-        let foot = (count > 1).then(|| toggle(format!("+{} more from {sender}", count - 1)));
-
-        return notes
-            .first()
-            .map(|note| (view(note, &heading, foot, theme, monitor, width), count))
-            .into_iter()
-            .collect();
-    }
-
-    notes
-        .iter()
-        .enumerate()
-        .map(|(index, note)| {
-            let (who, foot) = if index == 0 {
-                (heading.as_str(), Some(toggle(String::from("show less"))))
-            } else {
-                (sender, None)
-            };
-
-            (view(note, who, foot, theme, monitor, width), 1)
-        })
-        .collect()
+// what a click on a notification does; one with nothing to do takes no clicks
+#[derive(Clone)]
+pub enum Click {
+    // runs its default action and closes the dashboard
+    Open,
+    // shows the whole body, or folds it again
+    Body,
+    // unfolds the group it is the newest of
+    Unfold(String),
 }
 
 /*
- * one notification: its icon, who and when, the summary, the body cut after
- * a couple of lines with a way to unfold it, the buttons it asked for, and a foot
- * if the group has one. a click runs its default action and closes the dashboard,
- * or dismisses a kept one; "clear" or a
- * right click dismisses it, and the sender's next one takes its place
+ * a notification from a sender with no others that day: its icon, who, when
+ * and its clear, then what every notification shows (see `content`)
  */
-fn view(
+pub fn single(note: &Note, who: &str, theme: &Theme, monitor: &str, width: f32) -> Rectangle {
+    let text_width = text_width(width);
+
+    let mut head: Vec<Box<dyn Widget>> = vec![
+        Box::new(small(who, theme.on_surface_variant)),
+        Box::new(Rectangle::new().width(Parent).height(line(size::SM))),
+    ];
+
+    head.extend(ending(note, theme, monitor));
+
+    let head = Row::new(head)
+        .gap(space::SM)
+        .width(text_width)
+        .align(Center);
+
+    let mut lines: Vec<Box<dyn Widget>> = vec![Box::new(head)];
+
+    lines.extend(content(note, None, theme, monitor, text_width));
+
+    let row = beside_icon(
+        note.icon.as_ref(),
+        Column::new(lines).width(text_width),
+        theme,
+        width,
+    );
+
+    clickable(note, click(note, text_width), monitor, fixed(row, width))
+}
+
+// one of an unfolded group, whose head already says who: its time and clear end its first line
+pub fn entry(note: &Note, theme: &Theme, monitor: &str, text_width: f32) -> Rectangle {
+    let ending = Row::new(ending(note, theme, monitor))
+        .gap(space::SM)
+        .align(Center);
+
+    let lines = content(note, Some(ending), theme, monitor, text_width);
+
+    clickable(
+        note,
+        click(note, text_width),
+        monitor,
+        Column::new(lines).width(text_width),
+    )
+}
+
+/*
+ * when it came, and its own clear, which takes its repeats too. the place
+ * a group has its arrow in is left empty, so every time in the list lines up
+ */
+fn ending(note: &Note, theme: &Theme, monitor: &str) -> Vec<Box<dyn Widget>> {
+    vec![
+        Box::new(when(note, theme)),
+        Box::new(icon_place(spacer(0.0))),
+        Box::new(clear(
+            &format!("dash/note/{}/clear", note.handle.tag()),
+            note.handles(),
+            theme,
+            monitor,
+        )),
+    ]
+}
+
+/*
+ * the summary, with what ends its line when something does, the body cut
+ * after a couple of lines with a way to unfold it, and the buttons it asked for
+ */
+pub fn content(
     note: &Note,
-    who: &str,
-    foot: Option<Rectangle>,
+    ending: Option<Row>,
     theme: &Theme,
     monitor: &str,
-    width: f32,
-) -> Rectangle {
+    text_width: f32,
+) -> Vec<Box<dyn Widget>> {
     let handle = note.handle;
     let tag = handle.tag();
-    let key = hover::key(monitor, &format!("dash/note/{tag}"));
-    let text_width = (width - dash::ICON - space::MD).max(0.0);
-
-    // its own click is the innermost, so it never also opens the notification
-    let clear = {
-        let key = hover::key(monitor, &format!("dash/note/{tag}/clear"));
-
-        text_button("clear", key, theme, move |_| handle.dismiss())
-    };
-
-    let top = Row::new(children![
-        small(who, theme.on_surface_variant),
-        Rectangle::new().width(Parent).height(line(size::SM)),
-        small(note.age.as_str(), theme.on_surface_variant),
-        clear
-    ])
-    .gap(space::MD)
-    .width(text_width)
-    .align(Center);
+    let key = key(handle, monitor);
 
     let summary = role::row(note.summary.as_str())
         .weight(weight::SEMIBOLD)
-        .color(hover::mix(&key, theme.on_surface, theme.primary))
-        .elide();
+        .color(hover::mix(&key, theme.on_surface, theme.primary));
 
-    let mut lines: Vec<Box<dyn Widget>> = vec![Box::new(top), Box::new(summary)];
+    let mut lines: Vec<Box<dyn Widget>> = Vec::new();
+
+    match ending {
+        None => lines.push(Box::new(counted(
+            summary,
+            note.count(),
+            size::MD,
+            theme.outline,
+            text_width,
+        ))),
+
+        Some(ending) => {
+            let taken = match Widget::width(&ending) {
+                Size::Fixed(width) => width + space::MD,
+                Size::Parent => 0.0,
+            };
+
+            let room = (text_width - taken).max(0.0);
+
+            let title = Rectangle::new()
+                .width(Parent)
+                .height(line(size::MD))
+                .child(counted(
+                    summary,
+                    note.count(),
+                    size::MD,
+                    theme.outline,
+                    room,
+                ));
+
+            lines.push(Box::new(
+                Row::new(children![title, ending])
+                    .width(text_width)
+                    .align(Center),
+            ));
+        }
+    }
 
     if !note.body.is_empty() {
         let open = expand::is_note_open(handle);
-        let (text, more) = body(&note.body, text_width, open, theme);
 
-        lines.push(Box::new(text));
+        lines.push(Box::new(body(&note.body, text_width, open, theme)));
 
         // a body that fits in the folded lines has nothing to open
-        if more {
+        if body::is_cut(&note.body, text_width) {
             let key = hover::key(monitor, &format!("dash/note/{tag}/more"));
             let name = if open { "less" } else { "more" };
 
@@ -132,38 +166,63 @@ fn view(
         lines.push(Box::new(actions(note, theme, monitor)));
     }
 
-    // the foot's own click is the innermost, so it never also opens the notification
-    if let Some(foot) = foot {
-        lines.push(Box::new(foot));
+    lines
+}
+
+// what a click on it does by itself, out of a group: its action, else the rest of its body
+fn click(note: &Note, text_width: f32) -> Option<Click> {
+    if note.opens {
+        return Some(Click::Open);
     }
 
-    let icon = Rectangle::new().width(dash::ICON).height(dash::ICON);
+    body::is_cut(&note.body, text_width).then_some(Click::Body)
+}
 
-    let icon = match &note.icon {
-        Some(path) => icon.fill(Image::contain(path.clone())),
-        None => icon,
-    };
+/*
+ * a left click never clears: reading an old notification must not cost it.
+ * a right click clears it. the summary brightens under the pointer when
+ * there is something a left click does
+ */
+pub fn clickable(
+    note: &Note,
+    click: Option<Click>,
+    monitor: &str,
+    child: impl Widget + 'static,
+) -> Rectangle {
+    let key = key(note.handle, monitor);
+    let (handle, repeats, handles) = (note.handle, note.repeats.clone(), note.handles());
 
-    let row = Row::new(children![icon, Column::new(lines).width(text_width)])
-        .width(width)
-        .gap(space::MD)
-        .align(Start);
+    let mut area = Rectangle::new()
+        .width(Widget::width(&child))
+        .height(Widget::height(&child));
 
-    let height = match Widget::height(&row) {
-        Size::Fixed(height) => height,
-        Size::Parent => 0.0,
-    };
+    if click.is_some() {
+        area = area
+            .cursor(Pointer)
+            .on_hover(move |inside| hover::set(&key, inside));
+    }
 
-    Rectangle::new()
-        .width(width)
-        .height(height)
-        .cursor(Pointer)
-        .on_hover(move |inside| hover::set(&key, inside))
-        .on_click(move |button| match button {
-            Button::Left => handle.click(),
-            Button::Right | Button::Middle => handle.dismiss(),
-        })
-        .child(row)
+    area.on_click(move |button| match (button, &click) {
+        (Button::Right | Button::Middle, _) => Handle::clear(&handles),
+
+        // the ones it stands for are dealt with too
+        (Button::Left, Some(Click::Open)) => {
+            if !repeats.is_empty() {
+                Handle::clear(&repeats);
+            }
+
+            handle.open();
+        }
+
+        (Button::Left, Some(Click::Body)) => expand::toggle_note(handle),
+        (Button::Left, Some(Click::Unfold(name))) => group::toggle(name),
+        (Button::Left, None) => {}
+    })
+    .child(child)
+}
+
+fn key(handle: Handle, monitor: &str) -> String {
+    hover::key(monitor, &format!("dash/note/{}", handle.tag()))
 }
 
 // the buttons a notification asks for, as small text that turns primary under the pointer

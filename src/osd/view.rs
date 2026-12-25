@@ -124,7 +124,7 @@ fn content(reading: Reading, theme: &Theme) -> Column {
 
     let head = Row::new(children![
         theme::role::label(label).color(theme.on_surface_variant),
-        theme::role::label(value)
+        theme::role::figure(value)
             .size(size::MD)
             .color(theme.on_surface)
     ])

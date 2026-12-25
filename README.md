@@ -34,7 +34,8 @@ Each branch has its own README with install steps.
 - **Bar**: one per screen, with workspaces, the focused window, clock, next calendar event, notification count, Spotify, network, battery, screen-share indicator, and CPU/RAM/GPU/temperature rings
 - **Launcher**: fuzzy search over desktop entries, pinned and recent apps, and `>` for commands (power actions, `> task <title> [date]` to add a Google Task)
 - **Clipboard history**: `cliphist` picker with a preview of the selected clip; clips that look like passwords are hidden until you reveal them
-- **Dashboard**: month calendar with an agenda and Google Tasks, Spotify with cover art, and notifications grouped by app
+- **Dashboard**: month calendar with an agenda and Google Tasks (click a day to list it, an event to open it in Google Calendar), Spotify with cover art, and notifications by day and app, with repeats merged and an undo for every clear
+- **App usage**: how long each app had the focus, by day over the last four weeks (`>usage` in the launcher); only app names and times, kept on your machine
 - **Settings**: quick toggles, network, Bluetooth and appearance
 - **Wallpaper and colours**: a wallpaper picker that derives the colour scheme with [matugen](https://github.com/InioX/matugen)
 - **Notifications**: it is the notification server, with toasts, a history that survives restarts (kept for 3 days) and do-not-disturb
@@ -56,7 +57,7 @@ Each branch has its own README with install steps.
 | `wpctl` (WirePlumber), `brightnessctl` | Volume and brightness OSD |
 | `powerprofilesctl` | Power profile in settings |
 | [matugen](https://github.com/InioX/matugen) | Colour schemes from a wallpaper (optional) |
-| `openssl`, `xdg-open` | Google sign-in only |
+| `xdg-open` | Google sign-in only |
 
 ## Installation
 
@@ -83,6 +84,7 @@ amane ipc call clipboard toggle
 amane ipc call power toggle
 amane ipc call dashboard toggle
 amane ipc call settings toggle            # or: settings show quick|network|bluetooth|appearance
+amane ipc call usage toggle
 amane ipc call screenshot region          # or: screen, cancel
 amane ipc call lock
 amane ipc call wallpaper set <path>
@@ -108,9 +110,17 @@ amane ipc call calendar login ~/Downloads/client.json
 
 Without it, the calendar shows no events and the shell works as before. `amane ipc call calendar refresh` and `amane ipc call tasks refresh` fetch on demand.
 
+### App usage
+
+Time counts for the focused app under umbriel, and stops while the session is locked or suspended. The shell can't tell on its own when you walk away, so let an idle daemon say so. With `swayidle`:
+
+```
+timeout 300 'amane ipc call usage away' resume 'amane ipc call usage back'
+```
+
 ### State
 
-What the shell writes back (notifications, recent apps, Google credentials, the current wallpaper and scheme) lives in `~/.local/state/yohaku`. Deleting it resets the shell, and signs you out of Google.
+What the shell writes back (notifications, recent apps, app usage, Google credentials, the current wallpaper and scheme) lives in `~/.local/state/yohaku`. Deleting it resets the shell, and signs you out of Google.
 
 ## License
 
