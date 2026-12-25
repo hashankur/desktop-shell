@@ -24,6 +24,7 @@ mod text;
 mod theme;
 mod toast;
 mod tools;
+mod usage;
 mod wallpaper;
 mod wash;
 
@@ -40,6 +41,7 @@ use stats::Sensors;
 use tasks::Tasks;
 use theme::Scheme;
 use toast::Toast;
+use usage::Usage;
 use wallpaper::Wallpaper;
 
 fn main() {
@@ -59,6 +61,8 @@ fn main() {
     drop(History::read());
     // watches the charge, so a low battery is warned about even before anything draws it
     drop(LowBattery::read());
+    // counts how long each app is used, whether or not anything shows it
+    drop(Usage::read());
     // fetches claude code's limits in the background, so the bar has them at its first frame
     drop(Claude::read());
     // fetches tasks in the background, so they're there when the dashboard or launcher opens
@@ -82,6 +86,7 @@ fn main() {
         .ipc("power", surface::power_ipc)
         .ipc("dashboard", surface::dashboard_ipc)
         .ipc("settings", surface::settings_ipc)
+        .ipc("usage", surface::usage_ipc)
         .ipc("calendar", calendar::ipc)
         .ipc("tasks", tasks::ipc)
         .ipc("lock", lock::ipc)

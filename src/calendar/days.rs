@@ -170,12 +170,17 @@ pub fn hours(event: &Event, day: i64, offset: i64) -> String {
     )
 }
 
-// a day's heading in the agenda: "today", "tomorrow · fri 13", then "sat 14"
-pub fn heading(day: i64, today: i64) -> String {
-    let weekday = WEEKDAYS
+// "mon"
+pub fn weekday_name(day: i64) -> &'static str {
+    WEEKDAYS
         .get(day.rem_euclid(7) as usize)
         .copied()
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+// a day's heading in the agenda: "today", "tomorrow · fri 13", then "sat 14"
+pub fn heading(day: i64, today: i64) -> String {
+    let weekday = weekday_name(day);
 
     let (_, _, date) = civil_date(day);
 

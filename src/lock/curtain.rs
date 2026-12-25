@@ -47,6 +47,11 @@ pub fn presence() -> Presence {
     motion::presence("curtain", shown)
 }
 
+// from the start of a lock until the password is accepted
+pub fn locked() -> bool {
+    !Curtain::read().shown
+}
+
 // how opaque the bar are right now, 1 outside a lock
 pub fn items() -> f32 {
     presence().content

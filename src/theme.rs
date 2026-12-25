@@ -328,6 +328,23 @@ pub mod bar {
     pub const CAST_CHARS: usize = 32;
 }
 
+// how long each app was used: a day in all, its apps, and the week around it
+pub mod usage {
+    // grid columns wide, like the launcher
+    pub const COLUMNS: u32 = 4;
+    // the apps listed; the rest are one line
+    pub const ROWS: usize = 5;
+    // an app's share of the day, as a line under it
+    pub const SHARE: f32 = 2.0;
+    // a day's bar, the tallest of the week, and what a day with nothing still shows
+    pub const BAR_WIDTH: f32 = 24.0;
+    pub const BAR_HEIGHT: f32 = 72.0;
+    pub const BAR_LEAST: f32 = 2.0;
+    pub const BAR_RADIUS: f32 = 4.0;
+    // days kept, today among them: four pages of the week
+    pub const KEEP_DAYS: i64 = 28;
+}
+
 /*
  * the scheme matugen writes into yohaku's state, one `role=#rrggbb` per line;
  * until the first wallpaper is set the default scheme is used

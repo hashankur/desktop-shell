@@ -5,7 +5,7 @@ use amane::Service;
 // the offset is asked for again every 10 minutes, to follow daylight saving changes
 const OFFSET_REFRESH: u32 = 600;
 
-const SECONDS_PER_DAY: i64 = 24 * 60 * 60;
+pub const SECONDS_PER_DAY: i64 = 24 * 60 * 60;
 
 // 1970-01-01 was a thursday
 const WEEKDAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];

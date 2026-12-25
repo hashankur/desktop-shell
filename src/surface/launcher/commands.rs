@@ -7,14 +7,15 @@ pub const PREFIX: char = '>';
 
 /*
  * the commands, in the order they show before anything is typed: the
- * power surface first, then its actions, then adding a task. more join
- * here as they come (screenshot, wallpaper, ...)
+ * power surface first, then its actions, adding a task and the time in
+ * each app. more join here as they come (screenshot, wallpaper, ...)
  */
 fn all() -> Vec<Entry> {
     let mut entries = vec![entry("power", "the power surface")];
 
     entries.extend(power::commands().map(|(label, description)| entry(label, description)));
     entries.push(entry(task::WORD, "add a google task"));
+    entries.push(entry("usage", "time in each app"));
 
     entries
 }
@@ -77,6 +78,7 @@ pub fn run(name: &str) {
 
     match name {
         "power" => Surface::open(Kind::Power),
+        "usage" => Surface::open(Kind::Usage),
         label => power::start(label),
     }
 }
